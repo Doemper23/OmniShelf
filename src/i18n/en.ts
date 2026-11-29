@@ -225,6 +225,10 @@ const en = {
     clearLocalConfirm: 'Remove your whole library from this device?',
     deleted: 'Your account has been deleted.',
   },
+  demo: {
+    badge: 'Preview',
+    note: 'Sample library and an offline catalogue of ~35 titles. Try searching “Édentől keletre”, “dune” or “outer wilds”.',
+  },
   pro: {
     title: 'OmniShelf Pro',
     comingSoon: 'Coming soon',

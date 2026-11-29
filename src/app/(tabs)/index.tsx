@@ -7,6 +7,7 @@ import { SearchResults } from '@/components/SearchResults';
 import { Artwork } from '@/components/Artwork';
 import { Button, EmptyState, Icon, Input, ProgressBar, Section } from '@/components/ui';
 import { categoryLabel, t } from '@/i18n';
+import { DEMO } from '@/lib/demo';
 import { displayTitle } from '@/lib/languages';
 import { useSearch } from '@/lib/search/useSearch';
 import { useTitleLanguage } from '@/store/settings';
@@ -38,7 +39,15 @@ export default function HomeScreen() {
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + space(4), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingHorizontal: space(4), marginBottom: space(4) }}>
-          <Text style={{ ...type.display, color: p.text }}>{t('app.name')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+            <Text style={{ ...type.display, color: p.text }}>{t('app.name')}</Text>
+            {DEMO ? (
+              <View style={{ paddingHorizontal: space(2), paddingVertical: 3, borderRadius: radius.pill, backgroundColor: p.accentSoft }}>
+                <Text style={{ ...type.caption, color: p.accent }}>{t('demo.badge')}</Text>
+              </View>
+            ) : null}
+          </View>
+          {DEMO && !searching ? <Text style={{ ...type.caption, color: p.textMuted, marginTop: space(1) }}>{t('demo.note')}</Text> : null}
           {!searching && empty ? <Text style={{ ...type.body, color: p.textMuted, marginTop: space(1) }}>{t('app.tagline')}</Text> : null}
         </View>
 

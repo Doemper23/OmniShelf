@@ -7,6 +7,7 @@ import { searchScreen } from './providers/screen';
 import { spellingSuggestion } from './providers/spelling';
 import { resolveWithWikidata, WikidataResolution } from './providers/wikidata';
 import { rankAndDedupe } from './rank';
+import { DEMO, demoDeps } from '../demo';
 import { normalizeTitle } from '../text';
 
 export type ProviderFn = (query: string, signal?: AbortSignal) => Promise<SearchResult[]>;
@@ -20,12 +21,14 @@ export interface SearchDeps {
   singleShotProviders: ProviderFn[];
 }
 
-export const defaultDeps: SearchDeps = {
+const liveDeps: SearchDeps = {
   resolve: resolveWithWikidata,
   suggest: spellingSuggestion,
   providers: [searchOpenLibrary, searchScreen, searchAniList, searchGames],
   singleShotProviders: [searchMusicBrainz],
 };
+/** Demo builds search a small offline catalogue instead (see lib/demo.ts). */
+export const defaultDeps: SearchDeps = DEMO ? demoDeps : liveDeps;
 
 export interface SearchOutcome {
   results: SearchResult[];

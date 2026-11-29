@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initLocale, t } from '@/i18n';
 import { track } from '@/lib/analytics';
+import { DEMO, demoSeed } from '@/lib/demo';
 import { runEnrichment } from '@/lib/enrich';
 import { refreshEntitlements } from '@/lib/monetization';
 import { startSync } from '@/lib/sync';
@@ -20,14 +21,25 @@ export default function RootLayout() {
     void useAuth.getState().init();
     const stopSync = startSync();
     const stopEnt = useAuth.subscribe((s) => void refreshEntitlements(s.user?.id));
-    // Once the saved library is loaded, quietly fill in missing covers / title variants.
-    if (useShelf.persist.hasHydrated()) void runEnrichment();
-    const stopHydrate = useShelf.persist.onFinishHydration(() => void runEnrichment());
+    // Once the saved library is loaded, quietly fill in missing covers / title variants
+    // (demo builds have no network: they seed a sample library instead).
+    const onHydrated = () => {
+      if (!DEMO) return void runEnrichment();
+      if (Object.keys(useShelf.getState().items).length === 0) {
+        const seed = demoSeed();
+        useShelf.getState().importItems(seed.items, seed.collections);
+      }
+    };
+    if (useShelf.persist.hasHydrated()) onHydrated();
+    const stopHydrate = useShelf.persist.onFinishHydration(onHydrated);
+    // Sandboxed previews may block storage entirely, so hydration never finishes: seed anyway.
+    const demoFallback = DEMO ? setTimeout(() => !useShelf.persist.hasHydrated() && onHydrated(), 1500) : undefined;
     track('app_open');
     return () => {
       stopSync();
       stopEnt();
       stopHydrate();
+      if (demoFallback) clearTimeout(demoFallback);
     };
   }, []);
 

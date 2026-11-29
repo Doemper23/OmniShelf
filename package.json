@@ -48,7 +48,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "export:web": "expo export --platform web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "build:preview": "EXPO_PUBLIC_DEMO=1 OMNISHELF_SINGLE_BUNDLE=1 expo export --platform web --output-dir dist-preview && node scripts/build-preview.mjs dist-preview preview/omnishelf-preview.html"
   },
   "private": true
 }
