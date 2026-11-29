@@ -6,7 +6,7 @@ import { normalizeTitle, titleSimilarity } from '../text';
 export const MIN_SCORE = 0.45;
 
 const PROVIDER_PRIORITY: Record<string, number> = {
-  tmdb: 5, anilist: 5, openlibrary: 4, musicbrainz: 4, tvmaze: 4, itunes: 3, wikidata: 1,
+  tmdb: 5, igdb: 5, anilist: 5, openlibrary: 4, musicbrainz: 4, tvmaze: 4, itunes: 3, wikidata: 1,
 };
 
 export function scoreResult(r: SearchResult, variants: string[]): number {

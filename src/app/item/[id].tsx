@@ -1,184 +1,328 @@
+import { Image } from 'expo-image';
+import * as WebBrowser from 'expo-web-browser';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Cover } from '@/components/Cover';
-import { Plank } from '@/components/Plank';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Artwork } from '@/components/Artwork';
+import { CategoryDot } from '@/components/Media';
+import { Button, Chip, Icon, Input, ProgressBar, Segmented, Stars } from '@/components/ui';
+import { categoryLabel, formatDate, statusLabel, t, TKey } from '@/i18n';
+import { track } from '@/lib/analytics';
+import { confirmAction } from '@/lib/confirm';
+import { fetchDetails, formatDuration } from '@/lib/details';
 import { displayTitle, TITLE_LANGUAGES } from '@/lib/languages';
+import { limitFor } from '@/lib/monetization';
 import { useTitleLanguage } from '@/store/settings';
-import { TOP_LIST_SIZE, useShelf } from '@/store/shelf';
-import { colors, fonts, space } from '@/theme';
-import { CATEGORY_META } from '@/types';
-
-function confirm(message: string, onYes: () => void) {
-  if (Platform.OS === 'web') {
-    if (window.confirm(message)) onYes();
-    return;
-  }
-  Alert.alert(message, undefined, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: onYes },
-  ]);
-}
+import { allTags, topListId, TOP_LIST_SIZE, useShelf } from '@/store/shelf';
+import { radius, space, type, useTheme, webOnly } from '@/theme';
+import { MediaDetails, ShelfItem, STATUSES, Status } from '@/types';
 
 export default function ItemScreen() {
+  const p = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const item = useShelf((s) => s.items[id]);
-  const topList = useShelf((s) => (item ? s.topLists[item.category] : undefined));
-  const { setStatus, setRating, setNote, remove, addToTop, removeFromTop } = useShelf.getState();
-  const [note, setNoteDraft] = useState(item?.note ?? '');
   const lang = useTitleLanguage();
+  const [note, setNoteDraft] = useState(item?.note ?? '');
+  const store = useShelf.getState();
+
+  // Fetch rich metadata once per item (synopsis, runtime, tracklist, …).
+  useEffect(() => {
+    if (!item || item.detailsFetchedAt) return;
+    const ctrl = new AbortController();
+    fetchDetails(item, ctrl.signal)
+      .then((d) => useShelf.getState().setDetails(item.id, d ?? {}))
+      // Mark as fetched even on failure so we do not spin forever; retried on next import/enrich.
+      .catch(() => !ctrl.signal.aborted && useShelf.getState().setDetails(item.id, {}));
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.id]);
 
   if (!item) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.muted}>This item is no longer on your shelf.</Text>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: p.textMuted }}>{t('item.gone')}</Text>
       </View>
     );
   }
 
-  const meta = CATEGORY_META[item.category];
+  const loadingDetails = !item.detailsFetchedAt;
   const title = displayTitle(item, lang);
   const variants = TITLE_LANGUAGES.filter((l) => item.titles?.[l.code] && item.titles[l.code] !== title);
-  const done = item.status === 'done';
-  const rank = topList?.indexOf(item.id) ?? -1;
-  const topFull = (topList?.length ?? 0) >= TOP_LIST_SIZE;
+
+  const changeStatus = (s: Status) => {
+    store.setStatus(item.id, s);
+    track('status_changed', { category: item.category, status: s });
+  };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Stack.Screen options={{ title: meta.label }} />
-      <View style={styles.hero}>
-        <Cover category={item.category} title={title} coverUrl={item.coverUrl} height={220} />
-      </View>
-      <Plank />
+    <ScrollView contentContainerStyle={{ paddingBottom: space(16) }} keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: '' }} />
 
-      <Text style={[styles.badge, { color: meta.color }]}>
-        {meta.icon} {meta.label.toUpperCase()}
-      </Text>
-      <Text style={styles.title}>{title}</Text>
-      {variants.length ? (
-        <View style={styles.variants}>
-          {variants.map((l) => (
-            <Text key={l.code} style={styles.alt}>
-              <Text style={styles.langCode}>{l.code.toUpperCase()} </Text>
-              {item.titles![l.code]}
-            </Text>
-          ))}
-        </View>
-      ) : item.altTitle && item.altTitle !== title ? (
-        <Text style={styles.alt}>{item.altTitle}</Text>
-      ) : null}
-      <Text style={styles.muted}>{[item.year, item.creator].filter(Boolean).join(' · ')}</Text>
-
-      <View style={styles.section}>
-        <Pressable
-          style={[styles.primary, done && styles.primaryDone]}
-          onPress={() => setStatus(item.id, done ? 'want' : 'done')}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.primaryText, done && { color: colors.paper }]}>
-            {done ? `✓ ${meta.doneVerb} — put back on shelf` : meta.doneAction}
-          </Text>
-        </Pressable>
-        {done && item.finishedAt ? (
-          <Text style={styles.muted}>
-            {meta.doneVerb} on {new Date(item.finishedAt).toLocaleDateString()}
-          </Text>
+      {/* Hero: blurred artwork backdrop + cover */}
+      <View style={{ height: 260, justifyContent: 'flex-end', alignItems: 'center', overflow: 'hidden' }}>
+        {item.coverUrl ? (
+          <Image source={{ uri: item.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
         ) : null}
-      </View>
-
-      {done ? (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your rating</Text>
-          <View style={styles.stars}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => setRating(item.id, item.rating === n ? undefined : n)}
-                accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
-                hitSlop={6}
-              >
-                <Text style={[styles.star, (item.rating ?? 0) >= n && styles.starOn]}>★</Text>
-              </Pressable>
-            ))}
-          </View>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: p.bg, opacity: item.coverUrl ? 0.55 : 1 }]} />
+        <View style={{ marginBottom: space(4), shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
+          <Artwork category={item.category} title={title} uri={item.coverUrl} width={item.category === 'album' ? 180 : 150} />
         </View>
-      ) : null}
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Top 10 {meta.plural}</Text>
-        {rank >= 0 ? (
-          <Pressable style={styles.secondary} onPress={() => removeFromTop(item.category, item.id)}>
-            <Text style={styles.secondaryText}>#{rank + 1} in your Top 10 · Remove</Text>
-          </Pressable>
-        ) : (
-          <Pressable
-            style={[styles.secondary, topFull && { opacity: 0.5 }]}
-            disabled={topFull}
-            onPress={() => addToTop(item.id)}
-          >
-            <Text style={styles.secondaryText}>{topFull ? 'Your Top 10 is full' : '🏆 Add to Top 10'}</Text>
-          </Pressable>
-        )}
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Note</Text>
+      <View style={{ paddingHorizontal: space(5), gap: space(1) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+          <CategoryDot category={item.category} />
+          <Text style={{ ...type.overline, color: p.textMuted }}>{[categoryLabel(item.category), item.year].filter(Boolean).join(' · ')}</Text>
+        </View>
+        <Text style={{ ...type.title, fontSize: 26, color: p.text }}>{title}</Text>
+        {variants.map((l) => (
+          <Text key={l.code} style={{ ...type.body, color: p.textMuted }}>
+            <Text style={{ ...type.caption, color: p.textFaint }}>{l.code.toUpperCase()} </Text>
+            {item.titles![l.code]}
+          </Text>
+        ))}
+        {item.creator ? <Text style={{ ...type.body, color: p.textMuted }}>{item.creator}</Text> : null}
+      </View>
+
+      <Block title={t('item.status')}>
+        <Segmented<Status>
+          value={item.status}
+          onChange={changeStatus}
+          colors={p.status}
+          options={STATUSES.map((s) => ({ value: s, label: statusLabel(s, item.category) }))}
+        />
+        <Text style={{ ...type.caption, color: p.textFaint }}>
+          {[
+            t('item.added', { date: formatDate(item.addedAt) }),
+            item.startedAt ? t('item.started', { date: formatDate(item.startedAt) }) : null,
+            item.finishedAt ? t('item.finished', { date: formatDate(item.finishedAt) }) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+      </Block>
+
+      {item.progress && (item.status === 'in_progress' || item.status === 'dropped') ? <ProgressEditor item={item} /> : null}
+
+      <Block title={t('item.rating')}>
+        <Stars value={item.rating} onChange={(v) => store.setRating(item.id, v)} />
+      </Block>
+
+      <TagsEditor item={item} />
+      <ListsEditor item={item} />
+
+      <Details details={item.details} loading={loadingDetails} />
+
+      <Block title={t('item.note')}>
         <TextInput
           value={note}
           onChangeText={setNoteDraft}
-          onBlur={() => setNote(item.id, note)}
-          placeholder="Who recommended it? Where to find it?"
-          placeholderTextColor={colors.muted}
+          onBlur={() => note !== (item.note ?? '') && store.setNote(item.id, note)}
+          placeholder={t('item.notePlaceholder')}
+          placeholderTextColor={p.textFaint}
           multiline
-          style={styles.note}
+          style={[
+            { minHeight: 90, backgroundColor: p.surfaceAlt, borderRadius: radius.md, padding: space(3.5), color: p.text, ...type.body, textAlignVertical: 'top' },
+            webOnly({ outlineStyle: 'none' } as object),
+          ]}
+        />
+      </Block>
+
+      <View style={{ paddingHorizontal: space(5), marginTop: space(8) }}>
+        <Button
+          label={t('item.removeFromLibrary')}
+          variant="danger"
+          icon="trash-outline"
+          onPress={() =>
+            confirmAction(
+              t('item.removeConfirm', { title }),
+              () => {
+                store.remove(item.id);
+                router.back();
+              },
+              t('common.remove'),
+            )
+          }
         />
       </View>
-
-      <Pressable
-        style={styles.remove}
-        onPress={() =>
-          confirm(`Remove “${title}” from your shelf?`, () => {
-            remove(item.id);
-            router.back();
-          })
-        }
-      >
-        <Text style={styles.removeText}>Remove from shelf</Text>
-      </Pressable>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { padding: space(5), paddingBottom: space(12) },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  hero: { alignItems: 'center', paddingTop: space(2) },
-  badge: { fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: space(4) },
-  title: { color: colors.paper, fontFamily: fonts.serif, fontSize: 26, fontWeight: '700', marginTop: space(1) },
-  alt: { color: colors.paperDim, fontStyle: 'italic', marginTop: 2 },
-  variants: { marginTop: space(1) },
-  langCode: { color: colors.muted, fontStyle: 'normal', fontSize: 11, fontWeight: '700' },
-  muted: { color: colors.muted, marginTop: space(1) },
-  section: { marginTop: space(6), gap: space(2) },
-  sectionTitle: { color: colors.paperDim, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  primary: { backgroundColor: colors.brass, padding: space(3.5), borderRadius: 8, alignItems: 'center' },
-  primaryDone: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.success },
-  primaryText: { color: colors.wall, fontWeight: '700', fontSize: 15 },
-  stars: { flexDirection: 'row', gap: space(2) },
-  star: { fontSize: 32, color: colors.cardBorder },
-  starOn: { color: colors.brass },
-  secondary: { borderWidth: 1, borderColor: colors.cardBorder, padding: space(3), borderRadius: 8, alignItems: 'center' },
-  secondaryText: { color: colors.paper },
-  note: {
-    minHeight: 80,
-    backgroundColor: colors.card,
-    borderColor: colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: 8,
-    color: colors.paper,
-    padding: space(3),
-    textAlignVertical: 'top',
-  },
-  remove: { marginTop: space(8), alignItems: 'center', padding: space(3) },
-  removeText: { color: colors.danger, fontWeight: '600' },
-});
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  const p = useTheme();
+  return (
+    <View style={{ paddingHorizontal: space(5), marginTop: space(6), gap: space(2.5) }}>
+      <Text style={{ ...type.overline, color: p.textMuted }}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function ProgressEditor({ item }: { item: ShelfItem }) {
+  const p = useTheme();
+  const pr = item.progress!;
+  const setProgress = useShelf((s) => s.setProgress);
+  const [totalDraft, setTotalDraft] = useState(pr.total ? String(pr.total) : '');
+  const step = pr.unit === 'percent' ? 5 : 1;
+  return (
+    <Block title={t('item.progress')}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+        <StepBtn icon="remove" onPress={() => setProgress(item.id, pr.current - step)} />
+        <Text style={{ ...type.title, color: p.text, minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+          {pr.unit === 'percent' ? `${pr.current}%` : pr.current}
+        </Text>
+        <StepBtn icon="add" onPress={() => setProgress(item.id, pr.current + step)} />
+        {pr.unit !== 'percent' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5), flex: 1 }}>
+            <Text style={{ ...type.body, color: p.textMuted }}>/</Text>
+            <TextInput
+              value={totalDraft}
+              onChangeText={setTotalDraft}
+              onBlur={() => setProgress(item.id, pr.current, parseInt(totalDraft, 10) || undefined)}
+              keyboardType="number-pad"
+              placeholder="?"
+              placeholderTextColor={p.textFaint}
+              style={[{ ...type.heading, color: p.text, minWidth: 48, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: p.border }, webOnly({ outlineStyle: 'none' } as object)]}
+            />
+            <Text style={{ ...type.caption, color: p.textMuted }}>{t(`unit.${pr.unit}` as TKey, { count: pr.total ?? 2 }).replace(/^\S+\s/, '')}</Text>
+          </View>
+        ) : null}
+      </View>
+      {pr.total ? <ProgressBar value={pr.current / pr.total} height={6} /> : null}
+    </Block>
+  );
+}
+
+function StepBtn({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => void }) {
+  const p = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={icon === 'add' ? 'Increase' : 'Decrease'} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={20} />
+    </Pressable>
+  );
+}
+
+function TagsEditor({ item }: { item: ShelfItem }) {
+  const p = useTheme();
+  const items = useShelf((s) => s.items);
+  const setTags = useShelf((s) => s.setTags);
+  const [draft, setDraft] = useState('');
+  const existing = useMemo(() => allTags(items).map((x) => x.tag), [items]);
+  const tags = item.tags ?? [];
+  const suggestions = existing.filter((x) => !tags.includes(x) && (!draft || x.startsWith(draft.toLowerCase()))).slice(0, 6);
+  const atLimit = existing.length >= limitFor('tags');
+  const add = (tag: string) => {
+    const clean = tag.trim().toLowerCase().replace(/^#/, '');
+    if (!clean || (atLimit && !existing.includes(clean))) return;
+    setTags(item.id, [...tags, clean]);
+    setDraft('');
+  };
+  return (
+    <Block title={t('item.tags')}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+        {tags.map((tg) => (
+          <Chip key={tg} label={`#${tg} ×`} active onPress={() => setTags(item.id, tags.filter((x) => x !== tg))} />
+        ))}
+      </View>
+      <Input value={draft} onChangeText={setDraft} placeholder={t('item.addTag')} autoCapitalize="none" onSubmitEditing={() => add(draft)} returnKeyType="done" icon="pricetag-outline" />
+      {suggestions.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {suggestions.map((s) => (
+            <Chip key={s} label={`#${s}`} onPress={() => add(s)} />
+          ))}
+        </View>
+      ) : null}
+      {atLimit ? <Text style={{ ...type.caption, color: p.textFaint }}>{t('pro.title')}</Text> : null}
+    </Block>
+  );
+}
+
+function ListsEditor({ item }: { item: ShelfItem }) {
+  const collections = useShelf((s) => s.collections);
+  const { toggleInList, addToTop, removeFromList } = useShelf.getState();
+  const custom = Object.values(collections).filter((c) => c.kind === 'list');
+  const top = collections[topListId(item.category)];
+  const inTop = !!top?.itemIds.includes(item.id);
+  const topFull = (top?.itemIds.length ?? 0) >= TOP_LIST_SIZE;
+  return (
+    <Block title={t('item.lists')}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+        <Chip
+          icon="trophy-outline"
+          label={inTop ? `Top 10 · #${top!.itemIds.indexOf(item.id) + 1}` : 'Top 10'}
+          active={inTop}
+          onPress={() => (inTop ? removeFromList(top!.id, item.id) : !topFull && addToTop(item.id))}
+        />
+        {custom.map((c) => (
+          <Chip key={c.id} label={c.name} active={c.itemIds.includes(item.id)} onPress={() => toggleInList(c.id, item.id)} />
+        ))}
+        <Chip icon="add" label={t('lists.newList')} onPress={() => router.push('/lists')} />
+      </View>
+    </Block>
+  );
+}
+
+function Details({ details, loading }: { details?: MediaDetails; loading: boolean }) {
+  const p = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const d = details ?? {};
+  const facts: [string, string | undefined][] = [
+    [t('item.details.genres'), d.genres?.slice(0, 4).join(', ')],
+    [t('item.details.runtime'), d.runtimeMinutes ? t('item.details.runtimeValue', { count: d.runtimeMinutes }) : undefined],
+    [t('item.details.seasons'), d.seasons?.toString()],
+    [t('item.details.episodes'), d.episodes?.toString()],
+    [t('item.details.airing'), d.airingStatus],
+    [t('item.details.pages'), d.pages?.toString()],
+    [t('item.details.chapters'), d.chapters?.toString()],
+    [t('item.details.volumes'), d.volumes?.toString()],
+    [t('item.details.issue'), d.issueNumber],
+    [t('item.details.writers'), d.writers?.join(', ')],
+    [t('item.details.artists'), d.artists?.join(', ')],
+    [t('item.details.publisher'), d.publisher],
+    [t('item.details.isbn'), d.isbn],
+    [t('item.details.platforms'), d.platforms?.join(', ')],
+    [t('item.details.developer'), d.developer],
+  ];
+  const shown = facts.filter((f): f is [string, string] => !!f[1]);
+  if (!loading && !d.synopsis && !shown.length && !d.tracklist?.length) return null;
+  return (
+    <Block title={t('item.about')}>
+      {loading && !d.synopsis ? <Text style={{ ...type.caption, color: p.textFaint }}>{t('item.loadingDetails')}</Text> : null}
+      {d.synopsis ? (
+        <Text onPress={() => setExpanded((e) => !e)} numberOfLines={expanded ? undefined : 5} style={{ ...type.body, color: p.text, lineHeight: 22 }}>
+          {d.synopsis}
+        </Text>
+      ) : null}
+      {shown.length ? (
+        <View style={{ backgroundColor: p.surface, borderRadius: radius.md, borderWidth: 1, borderColor: p.border, paddingHorizontal: space(3.5) }}>
+          {shown.map(([k, v], i) => (
+            <View key={k} style={{ flexDirection: 'row', paddingVertical: space(2.5), borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: p.border, gap: space(3) }}>
+              <Text style={{ ...type.label, color: p.textMuted, width: 96 }}>{k}</Text>
+              <Text style={{ ...type.body, color: p.text, flex: 1 }}>{v}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {d.tracklist?.length ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ ...type.label, color: p.textMuted, marginTop: space(2) }}>{t('item.details.tracklist')}</Text>
+          {d.tracklist.map((tr, i) => (
+            <View key={`${i}-${tr.title}`} style={{ flexDirection: 'row', gap: space(3), paddingVertical: 4 }}>
+              <Text style={{ ...type.caption, color: p.textFaint, width: 20, textAlign: 'right' }}>{i + 1}</Text>
+              <Text style={{ ...type.body, color: p.text, flex: 1 }} numberOfLines={1}>
+                {tr.title}
+              </Text>
+              {tr.lengthSeconds ? <Text style={{ ...type.caption, color: p.textFaint }}>{formatDuration(tr.lengthSeconds)}</Text> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {d.url ? (
+        <Text onPress={() => void WebBrowser.openBrowserAsync(d.url!)} style={{ ...type.label, color: p.accent }}>
+          {t('item.details.source')} ↗
+        </Text>
+      ) : null}
+    </Block>
+  );
+}

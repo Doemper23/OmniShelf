@@ -1,39 +1,36 @@
 import { useEffect, useState } from 'react';
+import { track } from '@/lib/analytics';
 import { searchEverything, SearchOutcome } from './index';
 
 const EMPTY: SearchOutcome = { results: [], failures: 0 };
 
-/** Debounced, cancellable search. A new keystroke aborts the in-flight request. */
+/**
+ * Debounced, cancellable search. A new keystroke aborts the in-flight request.
+ * `loading` is derived (the latest settled query differs from the current one),
+ * so the effect only sets state from async callbacks.
+ */
 export function useSearch(query: string, delayMs = 450) {
-  const [outcome, setOutcome] = useState<SearchOutcome>(EMPTY);
-  const [loading, setLoading] = useState(false);
+  const trimmed = query.trim();
+  const active = trimmed.length >= 2;
+  const [settled, setSettled] = useState<{ query: string; outcome: SearchOutcome }>({ query: '', outcome: EMPTY });
 
   useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setOutcome(EMPTY);
-      setLoading(false);
-      return;
-    }
+    if (!active) return;
     const controller = new AbortController();
-    setLoading(true);
     const timer = setTimeout(() => {
+      track('search');
       searchEverything(trimmed, { signal: controller.signal })
-        .then((o) => {
-          if (!controller.signal.aborted) setOutcome(o);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setOutcome({ results: [], failures: 1 });
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
-        });
+        .then((outcome) => !controller.signal.aborted && setSettled({ query: trimmed, outcome }))
+        .catch(() => !controller.signal.aborted && setSettled({ query: trimmed, outcome: { results: [], failures: 1 } }));
     }, delayMs);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, delayMs]);
+  }, [trimmed, active, delayMs]);
 
-  return { ...outcome, loading };
+  if (!active) return { ...EMPTY, loading: false };
+  const fresh = settled.query === trimmed;
+  // Keep showing the previous results while the next ones load.
+  return { ...settled.outcome, loading: !fresh };
 }

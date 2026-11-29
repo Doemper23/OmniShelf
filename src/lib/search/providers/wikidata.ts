@@ -28,6 +28,7 @@ const CLASS_TO_CATEGORY: Record<string, Category> = {
   Q526877: 'tv', // web series
   Q1107: 'anime', // anime
   Q63952888: 'anime', // anime television series
+  Q7889: 'game', // video game
   Q482994: 'album', // album
   Q208569: 'album', // studio album
   Q1004: 'comic', // comics

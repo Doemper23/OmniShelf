@@ -7,7 +7,7 @@ import { ShelfItem } from '@/types';
 
 const eden: ShelfItem = {
   id: '1', sourceKey: 'openlibrary:/works/OL1W', category: 'book', title: 'East of Eden',
-  titles: { en: 'East of Eden', hu: 'Édentől keletre', de: 'Jenseits von Eden' }, year: 1952, status: 'want', addedAt: 1,
+  titles: { en: 'East of Eden', hu: 'Édentől keletre', de: 'Jenseits von Eden' }, year: 1952, status: 'queue', addedAt: 1, updatedAt: 1,
 };
 
 describe('title variants', () => {
@@ -29,7 +29,7 @@ describe('title variants', () => {
     const { items, item } = reducers.add(
       { items: { '1': { ...eden, titles: undefined } } },
       { key: 'wikidata:Q1', provider: 'wikidata', externalId: 'Q1', category: 'book', title: 'East of Eden', titles: { hu: 'Édentől keletre' }, year: 1952 },
-      'want',
+      'queue',
     );
     expect(Object.keys(items)).toEqual(['1']);
     expect(item.titles).toEqual({ hu: 'Édentől keletre' });

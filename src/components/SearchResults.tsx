@@ -1,16 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import { categoryLabel, statusLabel, t } from '@/i18n';
+import { track } from '@/lib/analytics';
 import { findDuplicate } from '@/lib/dedupe';
 import { runEnrichment } from '@/lib/enrich';
 import { displayTitle, secondaryTitle, titleKeys } from '@/lib/languages';
 import { titleSimilarity } from '@/lib/text';
 import { useTitleLanguage } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
-import { colors, fonts, space } from '@/theme';
-import { CATEGORIES, CATEGORY_META, Category, SearchResult, ShelfItem } from '@/types';
-import { ItemRow } from './ItemRow';
-import { Cover } from './Cover';
+import { space, type, useTheme } from '@/theme';
+import { CATEGORIES, Category, SearchResult, ShelfItem, Status } from '@/types';
+import { Artwork } from './Artwork';
+import { CategoryDot, MediaRow, QuickAdd } from './Media';
+import { Chip, ChipRow } from './ui';
 
 interface Props {
   query: string;
@@ -18,103 +21,139 @@ interface Props {
   loading: boolean;
   interpretedAs?: string;
   failures: number;
-  onAdded: (title: string) => void;
+  onAdded: (message: string) => void;
 }
+
+const PER_GROUP_PREVIEW = 3;
 
 function haptic() {
   if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }
 
 export function SearchResults({ query, results, loading, interpretedAs, failures, onAdded }: Props) {
+  const p = useTheme();
   const [filter, setFilter] = useState<Category | null>(null);
-  const addFromResult = useShelf((s) => s.addFromResult);
   const items = useShelf((s) => s.items);
   const lang = useTitleLanguage();
   const all = useMemo(() => Object.values(items), [items]);
-  // Shelf items matching the query in any of their title languages.
-  const localMatches = useMemo(() => matchShelf(all, [query, interpretedAs]), [all, query, interpretedAs]);
+  const localMatches = useMemo(() => matchLibrary(all, [query, interpretedAs]), [all, query, interpretedAs]);
 
-  const present = useMemo(() => CATEGORIES.filter((c) => results.some((r) => r.category === c)), [results]);
-  const visible = filter ? results.filter((r) => r.category === filter) : results;
+  const counts = useMemo(() => {
+    const c: Partial<Record<Category, number>> = {};
+    for (const r of results) c[r.category] = (c[r.category] ?? 0) + 1;
+    return c;
+  }, [results]);
+  const groups = (filter ? [filter] : CATEGORIES).filter((c) => counts[c]);
 
-  const add = (r: SearchResult, status: 'want' | 'done') => {
-    addFromResult(r, status);
+  const select = (r: SearchResult, status: Status) => {
+    const existing = findDuplicate(all, { ...r, sourceKey: r.key });
+    const store = useShelf.getState();
+    if (existing) store.setStatus(existing.id, status);
+    else store.addFromResult(r, status);
     haptic();
-    onAdded(displayTitle(r, lang));
+    track('item_added', { category: r.category, status, source: r.provider });
+    onAdded(t('home.added', { title: displayTitle(r, lang), status: statusLabel(status, r.category) }));
     runEnrichment(); // fetch title variants for the new item in the background
   };
 
   return (
-    <View style={styles.panel}>
+    <View style={{ paddingBottom: space(8) }}>
+      {/* Fixed category tabs: All, Movies, Series, Books, Comics, Games, Music, Anime */}
+      <ChipRow>
+        <Chip label={t('common.all')} active={!filter} onPress={() => setFilter(null)} count={results.length || undefined} />
+        {CATEGORIES.map((c) => (
+          <Chip key={c} label={categoryLabel(c, true)} active={filter === c} onPress={() => setFilter(filter === c ? null : c)} count={counts[c]} />
+        ))}
+      </ChipRow>
+
+      {interpretedAs ? (
+        <Text style={{ ...type.caption, color: p.textMuted, paddingHorizontal: space(4), marginTop: space(3) }}>
+          {t('search.showingFor')} <Text style={{ color: p.accent, fontWeight: '700' }}>{interpretedAs}</Text>
+        </Text>
+      ) : null}
+
       {localMatches.length ? (
-        <View style={styles.local}>
-          <Text style={styles.localTitle}>Already on your shelf</Text>
+        <View style={{ marginTop: space(4) }}>
+          <Text style={{ ...type.overline, color: p.success, paddingHorizontal: space(4) }}>{t('search.onShelf')}</Text>
           {localMatches.map((i) => (
-            <ItemRow key={i.id} item={i} />
+            <MediaRow key={i.id} item={i} />
           ))}
         </View>
       ) : null}
 
-      {interpretedAs ? (
-        <Text style={styles.hint}>
-          Showing results for <Text style={styles.hintStrong}>{interpretedAs}</Text>
-        </Text>
-      ) : null}
-
-      {present.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All" active={!filter} onPress={() => setFilter(null)} />
-          {present.map((c) => (
-            <Chip
-              key={c}
-              label={`${CATEGORY_META[c].icon} ${CATEGORY_META[c].plural}`}
-              active={filter === c}
-              onPress={() => setFilter(filter === c ? null : c)}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
-      {loading && !results.length ? (
-        <ActivityIndicator color={colors.brass} style={{ marginVertical: space(6) }} />
-      ) : null}
+      {loading && !results.length ? <ActivityIndicator color={p.accent} style={{ marginTop: space(10) }} /> : null}
 
       {!loading && !results.length && !localMatches.length ? (
-        <Text style={styles.empty}>
-          {failures ? "Couldn't reach the catalogues. Check your connection." : 'Nothing found. Try another spelling.'}
+        <Text style={{ ...type.body, color: p.textMuted, textAlign: 'center', marginTop: space(10), paddingHorizontal: space(8) }}>
+          {failures ? t('search.offline') : t('search.nothing')}
         </Text>
       ) : null}
 
-      {visible.map((r) => {
-        const meta = CATEGORY_META[r.category];
-        const added = !!findDuplicate(all, { ...r, sourceKey: r.key });
+      {groups.map((c) => (
+        <ResultGroup
+          key={c}
+          category={c}
+          results={results.filter((r) => r.category === c)}
+          expanded={!!filter}
+          library={all}
+          lang={lang}
+          onSelect={select}
+        />
+      ))}
+
+      {results.length && failures ? (
+        <Text style={{ ...type.caption, color: p.textFaint, textAlign: 'center', marginTop: space(4) }}>{t('search.partial')}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+function ResultGroup({
+  category,
+  results,
+  expanded,
+  library,
+  lang,
+  onSelect,
+}: {
+  category: Category;
+  results: SearchResult[];
+  expanded: boolean;
+  library: ShelfItem[];
+  lang: string;
+  onSelect: (r: SearchResult, s: Status) => void;
+}) {
+  const p = useTheme();
+  const [more, setMore] = useState(false);
+  const shown = expanded || more ? results : results.slice(0, PER_GROUP_PREVIEW);
+  return (
+    <View style={{ marginTop: space(5) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), paddingHorizontal: space(4), marginBottom: space(1) }}>
+        <CategoryDot category={category} />
+        <Text style={{ ...type.overline, color: p.textMuted, flex: 1 }}>{categoryLabel(category, true)}</Text>
+        {!expanded && results.length > PER_GROUP_PREVIEW ? (
+          <Text onPress={() => setMore((m) => !m)} style={{ ...type.label, color: p.accent }}>
+            {more ? '−' : `+${results.length - PER_GROUP_PREVIEW}`}
+          </Text>
+        ) : null}
+      </View>
+      {shown.map((r) => {
+        const existing = findDuplicate(library, { ...r, sourceKey: r.key });
         const title = displayTitle(r, lang);
         const other = secondaryTitle(r, lang);
         return (
-          <View key={r.key} style={styles.result}>
-            <Cover category={r.category} title={title} coverUrl={r.coverUrl} height={78} />
-            <View style={styles.info}>
-              <Text style={[styles.badge, { color: meta.color }]}>
-                {meta.icon} {meta.label.toUpperCase()}
-              </Text>
-              <Text style={styles.title} numberOfLines={2}>
+          <View key={r.key} style={{ flexDirection: 'row', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(2.5) }}>
+            <Artwork category={r.category} title={title} uri={r.coverUrl} width={56} aspect={2 / 3} rounded={8} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text numberOfLines={2} style={{ ...type.body, fontWeight: '700', color: p.text }}>
                 {title}
               </Text>
-              <Text style={styles.sub} numberOfLines={1}>
+              <Text numberOfLines={1} style={{ ...type.caption, color: p.textMuted }}>
                 {[r.year, r.creator, other].filter(Boolean).join(' · ')}
               </Text>
-              {added ? (
-                <Text style={styles.added}>✓ On your shelf</Text>
-              ) : (
-                <View style={styles.actions}>
-                  <Pressable style={styles.primary} onPress={() => add(r, 'want')} accessibilityRole="button">
-                    <Text style={styles.primaryText}>Put on shelf</Text>
-                  </Pressable>
-                  <Pressable style={styles.secondary} onPress={() => add(r, 'done')} accessibilityRole="button">
-                    <Text style={styles.secondaryText}>{`Already ${meta.doneVerb.toLowerCase()}`}</Text>
-                  </Pressable>
-                </View>
-              )}
+              <View style={{ marginTop: space(2) }}>
+                <QuickAdd category={r.category} current={existing?.status} onSelect={(s) => onSelect(r, s)} />
+              </View>
             </View>
           </View>
         );
@@ -123,7 +162,7 @@ export function SearchResults({ query, results, loading, interpretedAs, failures
   );
 }
 
-function matchShelf(items: ShelfItem[], queries: (string | undefined)[]): ShelfItem[] {
+function matchLibrary(items: ShelfItem[], queries: (string | undefined)[]): ShelfItem[] {
   const qs = queries.filter((q): q is string => !!q && q.trim().length >= 2);
   return items
     .map((i) => {
@@ -135,56 +174,3 @@ function matchShelf(items: ShelfItem[], queries: (string | undefined)[]): ShelfI
     .slice(0, 3)
     .map((x) => x.i);
 }
-
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]} accessibilityRole="button">
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  panel: {
-    marginHorizontal: space(4),
-    padding: space(3),
-    borderRadius: 10,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    gap: space(3),
-  },
-  hint: { color: colors.paperDim, fontSize: 13 },
-  local: { marginHorizontal: -space(3), marginTop: -space(1) },
-  localTitle: { color: colors.success, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: space(3) },
-  hintStrong: { color: colors.brass, fontWeight: '700' },
-  chips: { gap: space(2) },
-  chip: {
-    paddingHorizontal: space(3),
-    paddingVertical: space(1.5),
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
-  chipActive: { backgroundColor: colors.brass, borderColor: colors.brass },
-  chipText: { color: colors.paperDim, fontSize: 13 },
-  chipTextActive: { color: colors.wall, fontWeight: '700' },
-  empty: { color: colors.paperDim, textAlign: 'center', marginVertical: space(4) },
-  result: { flexDirection: 'row', gap: space(3), alignItems: 'flex-start' },
-  info: { flex: 1, gap: 2 },
-  badge: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  title: { color: colors.paper, fontFamily: fonts.serif, fontSize: 16, fontWeight: '700' },
-  sub: { color: colors.muted, fontSize: 12 },
-  actions: { flexDirection: 'row', gap: space(2), marginTop: space(1.5), flexWrap: 'wrap' },
-  primary: { backgroundColor: colors.brass, paddingHorizontal: space(3), paddingVertical: space(1.5), borderRadius: 6 },
-  primaryText: { color: colors.wall, fontWeight: '700', fontSize: 13 },
-  secondary: {
-    paddingHorizontal: space(3),
-    paddingVertical: space(1.5),
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
-  secondaryText: { color: colors.paperDim, fontSize: 13 },
-  added: { color: colors.success, fontSize: 13, marginTop: space(1.5), fontWeight: '600' },
-});

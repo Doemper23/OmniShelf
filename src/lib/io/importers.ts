@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
-import type { IncomingItem, ShelfState } from '@/store/shelf';
-import { CATEGORIES, Category, Status } from '@/types';
+import type { IncomingCollection, IncomingItem } from '@/store/shelf';
+import { CATEGORIES, CATEGORY_META, Category, STATUSES, Status } from '@/types';
 import { parseCsvObjects } from './csv';
 import { BACKUP_APP_ID } from './exporters';
 
@@ -9,7 +9,7 @@ export type ImportSource = 'letterboxd' | 'goodreads' | 'omnishelf';
 export interface ParsedImport {
   source: ImportSource;
   items: IncomingItem[];
-  topLists?: ShelfState['topLists'];
+  collections?: IncomingCollection[];
   /** Human-readable notes, e.g. rows that were skipped. */
   warnings: string[];
 }
@@ -44,7 +44,7 @@ export function parseLetterboxdCsv(text: string, fileName: string): IncomingItem
   return rows
     .filter((r) => r.Name)
     .map((r) => {
-      const status: Status = isWatchlist ? 'want' : 'done';
+      const status: Status = isWatchlist ? 'queue' : 'completed';
       const date = toTime(r['Watched Date'] || r.Date) ?? Date.now();
       const rating = r.Rating ? Math.max(1, Math.min(5, Math.round(parseFloat(r.Rating)))) : undefined;
       const uri = r['Letterboxd URI'];
@@ -55,7 +55,7 @@ export function parseLetterboxdCsv(text: string, fileName: string): IncomingItem
         year: toYear(r.Year),
         status,
         addedAt: date,
-        finishedAt: status === 'done' ? date : undefined,
+        finishedAt: status === 'completed' ? date : undefined,
         rating: Number.isFinite(rating) ? rating : undefined,
         importedFrom: 'letterboxd',
       };
@@ -80,7 +80,14 @@ export function parseLetterboxdZip(bytes: Uint8Array): ParsedImport {
 
 // ---------------- Goodreads ----------------
 
-/** Goodreads "Export Library" CSV. "to-read" goes on the shelf, "read" is finished. */
+const GOODREADS_SHELF: Record<string, Status> = {
+  'to-read': 'queue',
+  'currently-reading': 'in_progress',
+  read: 'completed',
+};
+const DROPPED_SHELF = /^(dnf|did-not-finish|abandoned|dropped|gave-up)$/i;
+
+/** Goodreads "Export Library" CSV: to-read → Queue, currently-reading → In progress, read → Completed, DNF → Dropped. */
 export function parseGoodreadsCsv(text: string): ParsedImport {
   const { headers, rows } = parseCsvObjects(text);
   const warnings: string[] = [];
@@ -89,8 +96,9 @@ export function parseGoodreadsCsv(text: string): ParsedImport {
   for (const r of rows) {
     if (!r.Title) continue;
     const shelf = r['Exclusive Shelf'];
-    if (shelf !== 'read' && shelf !== 'to-read') {
-      skipped++; // currently-reading, did-not-finish, custom shelves
+    const status: Status | undefined = GOODREADS_SHELF[shelf] ?? (DROPPED_SHELF.test(shelf) ? 'dropped' : undefined);
+    if (!status) {
+      skipped++; // other custom exclusive shelves
       continue;
     }
     const isbn = cleanIsbn(r.ISBN13) ?? cleanIsbn(r.ISBN);
@@ -106,30 +114,54 @@ export function parseGoodreadsCsv(text: string): ParsedImport {
       creator: r.Author || undefined,
       year: toYear(r['Original Publication Year']) ?? toYear(r['Year Published']),
       coverUrl: isbn ? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false` : undefined,
-      status: shelf === 'read' ? 'done' : 'want',
+      details: {
+        pages: toYear(r['Number of Pages']),
+        isbn,
+        publisher: r.Publisher || undefined,
+      },
+      status,
       addedAt: added,
-      finishedAt: shelf === 'read' ? toTime(r['Date Read']) ?? added : undefined,
+      startedAt: status === 'in_progress' ? added : undefined,
+      finishedAt: status === 'completed' ? toTime(r['Date Read']) ?? added : undefined,
+      tags: (r.Bookshelves ?? '')
+        .split(',')
+        .map((x) => x.trim().toLowerCase())
+        .filter((x) => x && !GOODREADS_SHELF[x] && !DROPPED_SHELF.test(x)),
       rating: rating > 0 ? rating : undefined,
       importedFrom: 'goodreads',
     });
   }
   if (!has(headers, 'Title', 'Exclusive Shelf')) throw new ImportError('This CSV does not look like a Goodreads export.');
-  if (skipped) warnings.push(`${skipped} book(s) on other shelves (e.g. currently-reading) were skipped.`);
+  if (skipped) warnings.push(`${skipped} book(s) on other exclusive shelves were skipped.`);
+  for (const i of items) if (!i.tags?.length) delete i.tags;
   return { source: 'goodreads', items, warnings };
 }
 
 // ---------------- OmniShelf ----------------
 
 export function parseOmniShelfJson(text: string): ParsedImport {
-  let data: { app?: string; items?: IncomingItem[]; topLists?: ShelfState['topLists'] };
+  let data: {
+    app?: string;
+    version?: number;
+    items?: (IncomingItem & { status: string })[];
+    collections?: IncomingCollection[];
+    /** v1/v2 backups. */
+    topLists?: Partial<Record<Category, string[]>>;
+  };
   try {
     data = JSON.parse(text);
   } catch {
     throw new ImportError('The file is not valid JSON.');
   }
   if (data.app !== BACKUP_APP_ID || !Array.isArray(data.items)) throw new ImportError('This JSON is not an OmniShelf backup.');
-  const items = data.items.filter((i) => i && i.title && CATEGORIES.includes(i.category));
-  return { source: 'omnishelf', items, topLists: data.topLists, warnings: [] };
+  const items = data.items
+    .filter((i) => i && i.title && CATEGORIES.includes(i.category))
+    .map((i) => ({ ...i, status: legacyStatus(i.status) }));
+  const collections: IncomingCollection[] = data.collections ?? [];
+  for (const [category, itemIds] of Object.entries(data.topLists ?? {}) as [Category, string[]][]) {
+    collections.push({ kind: 'top10', name: 'Top 10', category, itemIds });
+  }
+  return { source: 'omnishelf', items, collections, warnings: [] };
 }
 
 export function parseOmniShelfCsv(text: string): ParsedImport {
@@ -148,14 +180,27 @@ export function parseOmniShelfCsv(text: string): ParsedImport {
       year: toYear(r.year),
       creator: r.creator || undefined,
       coverUrl: r.cover_url || undefined,
-      status: r.status === 'done' ? 'done' : 'want',
+      status: legacyStatus(r.status),
+      progress:
+        r.progress && CATEGORY_META[category].progressUnit
+          ? { current: parseInt(r.progress, 10) || 0, total: parseInt(r.progress_total, 10) || undefined, unit: CATEGORY_META[category].progressUnit! }
+          : undefined,
+      tags: r.tags ? r.tags.split(';').map((x) => x.trim()).filter(Boolean) : undefined,
       addedAt: toTime(r.added_at) ?? Date.now(),
+      startedAt: toTime(r.started_at),
       finishedAt: toTime(r.finished_at),
       rating: r.rating ? parseInt(r.rating, 10) || undefined : undefined,
       note: r.note || undefined,
     });
   }
   return { source: 'omnishelf', items, warnings: [] };
+}
+
+/** Accepts current statuses and the v1/v2 "want"/"done". */
+function legacyStatus(s?: string): Status {
+  if (s === 'done') return 'completed';
+  if (s && (STATUSES as readonly string[]).includes(s)) return s as Status;
+  return 'queue';
 }
 
 // ---------------- Detection ----------------
@@ -170,7 +215,7 @@ function collapse(items: IncomingItem[]): IncomingItem[] {
       prev
         ? {
             ...prev,
-            status: prev.status === 'done' || i.status === 'done' ? 'done' : 'want',
+            status: prev.status === 'completed' || i.status === 'completed' ? 'completed' : prev.status,
             finishedAt: prev.finishedAt ?? i.finishedAt,
             rating: i.rating ?? prev.rating,
             addedAt: Math.min(prev.addedAt, i.addedAt),

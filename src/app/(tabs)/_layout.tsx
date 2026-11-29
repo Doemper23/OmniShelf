@@ -1,44 +1,37 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Link, Tabs } from 'expo-router';
-import { ColorValue, Pressable } from 'react-native';
-import { colors, fonts } from '@/theme';
+import { Tabs } from 'expo-router';
+import { ColorValue } from 'react-native';
+import { t } from '@/i18n';
+import { useTheme } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-const icon =
-  (name: IconName) =>
-  ({ color, size }: { color: ColorValue; size: number }) => <Ionicons name={name} color={color as string} size={size} />;
+function icon(name: IconName, active: IconName) {
+  return function TabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
+    return <Ionicons name={focused ? active : name} color={color as string} size={size} />;
+  };
+}
 
 export default function TabsLayout() {
+  const p = useTheme();
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.wall },
-        headerTintColor: colors.paper,
-        headerTitleStyle: { fontFamily: fonts.serif, fontSize: 20 },
+        headerStyle: { backgroundColor: p.bg },
+        headerTintColor: p.text,
+        headerTitleStyle: { fontWeight: '800', fontSize: 20 },
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: colors.wallLight, borderTopColor: colors.cardBorder },
-        tabBarActiveTintColor: colors.brass,
-        tabBarInactiveTintColor: colors.muted,
-        sceneStyle: { backgroundColor: colors.wall },
+        tabBarStyle: { backgroundColor: p.bg, borderTopColor: p.border },
+        tabBarActiveTintColor: p.text,
+        tabBarInactiveTintColor: p.textFaint,
+        tabBarLabelStyle: { fontWeight: '600' },
+        sceneStyle: { backgroundColor: p.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Shelf', headerShown: false, tabBarIcon: icon('library') }} />
-      <Tabs.Screen name="top" options={{ title: 'Top 10', tabBarIcon: icon('trophy') }} />
-      <Tabs.Screen name="stats" options={{ title: 'Stats', tabBarIcon: icon('stats-chart') }} />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: icon('person-circle'),
-          headerRight: () => (
-            <Link href="/settings" asChild>
-              <Pressable accessibilityLabel="Settings, import and export" hitSlop={10} style={{ marginRight: 16 }}>
-                <Ionicons name="settings-outline" size={22} color={colors.paper} />
-              </Pressable>
-            </Link>
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: t('tabs.home'), headerShown: false, tabBarIcon: icon('home-outline', 'home') }} />
+      <Tabs.Screen name="library" options={{ title: t('tabs.library'), tabBarIcon: icon('albums-outline', 'albums') }} />
+      <Tabs.Screen name="lists" options={{ title: t('tabs.lists'), tabBarIcon: icon('list-outline', 'list') }} />
+      <Tabs.Screen name="stats" options={{ title: t('tabs.stats'), tabBarIcon: icon('stats-chart-outline', 'stats-chart') }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: icon('person-circle-outline', 'person-circle') }} />
     </Tabs>
   );
 }

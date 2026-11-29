@@ -1,64 +1,111 @@
 # OmniShelf
 
-One shelf for everything you want to watch, read and hear: movies, TV series, books, comics, albums and anime.
-OmniShelf isn't a social review site. It's the single watchlist that sits on top of all of them.
+One place for everything you want to watch, read, play and hear: **movies, series, books, comics, games, music albums and anime**.
+OmniShelf doesn't try to replace any one review site. It gives you a single library on top of all of them, with statuses, progress, ratings, notes, custom lists, Top 10s and stats.
 
-Built with **Expo (React Native) + TypeScript + Expo Router**, so the same codebase ships to iOS, Android and web.
+**Stack:** Expo SDK 58 (React Native, TypeScript, Expo Router) for iOS, Android and web, plus Supabase (Postgres, Auth, Realtime, Edge Functions).
 
-## Features (MVP)
+## Features
 
-- **Shelf (home):** type a title in the centre field. OmniShelf queries every catalogue at once and shows every match across categories (e.g. *East of Eden* → the novel, the 1955 film, the series). You put the one you want on the shelf.
-- **Typo correction and other languages:** *"est of edn"* and the Hungarian title *"Édentől keletre"* both resolve to *East of Eden*. Typos are corrected with Wikipedia's spelling suggestion. Titles in other languages are matched through Wikidata labels in every language.
-- **Finished / rating / notes:** mark anything as watched, read or listened, rate it 1–5★ and keep a note.
-- **Profile:** per-category counts, plus "On the shelf" vs "Finished" lists.
-- **Stats:** totals, finished by category, last 12 months, the item that has waited longest.
-- **Top 10:** an ordered list for each category.
-- **Import:** Letterboxd (the full export ZIP or individual CSVs), Goodreads library CSV, and OmniShelf backups. Duplicates are merged even across languages, and the status is only ever upgraded (finished beats want-to). Your own ratings and notes are kept, and re-importing the same file changes nothing.
-- **Export:** a full JSON backup (re-importable, Top 10s included) and a spreadsheet CSV with one column per title language. Native platforms use the share sheet; web downloads the file.
-- **Title language variants:** each item stores its title in up to 12 languages (Wikidata labels). You choose the display language in Settings. Duplicate detection and shelf search work in any language, so *Jenseits von Eden* finds *Édentől keletre*. Imported items get their covers and translated titles filled in gradually in the background (`src/lib/enrich.ts`).
+| Area | What it does |
+|---|---|
+| Universal search | One field searches all 7 categories. Results are grouped by category, with fixed tabs (All, Movies, Series, Books, Comics, Games, Music, Anime). It corrects typos via Wikipedia's suggestion and matches titles in other languages via Wikidata (*Édentől keletre* → *East of Eden*). Items already in your library are recognised in any language. |
+| Statuses | Queue · In progress · Completed · Dropped, with category-aware labels (Watched/Read/Played/Listened). One-tap add to Queue from results; the chevron sets any other status. |
+| Progress | Episodes (series, anime), pages (books), issues (comics), % (games). Shows a "Continue" strip on Home with +1 buttons. Reaching the total completes the item automatically. |
+| Ratings, notes, tags | 1–5 stars in any status, a private note, free-form tags (filterable in Library). |
+| Lists | Custom lists that mix media types (e.g. "Summer in Japan"), plus a ranked Top 10 per category. |
+| Details | A unified media model with synopsis, genres, runtime, seasons/episodes, pages/ISBN/publisher, chapters/volumes, platforms/developer, and album tracklists. |
+| Import / export | Letterboxd (ZIP/CSV), Goodreads CSV (to-read/currently-reading/read/DNF), OmniShelf JSON/CSV. Duplicates are merged across languages, and an item's status only ever moves forward. Full JSON backup and spreadsheet CSV export. |
+| Title languages | Up to 12 stored title variants per item; you choose the display language. |
+| Accounts & sync | Email + password, Sign in with Apple, Google. Local-first, so the app works fully offline and without an account. Sync is real-time across devices once signed in. |
+| Privacy | Opt-in anonymous analytics, privacy policy link, data export, in-app account deletion, clearing local data. |
+| Design | Modern, minimal UI. Dark by default, with Light and System modes. Mixed cover shapes (2:3 posters, 3:4 games, 1:1 albums) are shown whole in uniform frames over a blurred backdrop. |
+| i18n | Every UI string lives in `src/i18n/en.ts` and goes through `t()`, with plurals and interpolation. Adding a language means adding one file. |
 
 ## Data sources
 
-| Category | Source | Key needed |
-|---|---|---|
-| Books (+ graphic novels) | Open Library | no |
-| Movies & TV | TMDB if `EXPO_PUBLIC_TMDB_API_KEY` is set, else TVmaze (TV) + iTunes Search (movies) | optional |
-| Anime, manga (→ comics) | AniList GraphQL | no |
-| Albums | MusicBrainz + Cover Art Archive | no (1 req/s) |
-| Cross-language titles | Wikidata | no |
-| Spelling | Wikipedia search suggestion | no |
+| Category | Source | Where it runs | Key |
+|---|---|---|---|
+| Movies, series | TMDB (via proxy); fallback TVmaze + iTunes | server / client | `TMDB_API_KEY` (server secret) |
+| Books | Open Library | client | – |
+| Comics | AniList (manga), Open Library (graphic novels), Wikidata | client | – |
+| Games | IGDB (via proxy); fallback Wikidata (no covers) | server / client | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` |
+| Music | MusicBrainz + Cover Art Archive | client | – |
+| Anime | AniList | client | – |
+| Cross-language titles | Wikidata | client | – |
 
-Search logic: `src/lib/search/` (orchestrator `index.ts`, ranking/dedupe `rank.ts`, one file per provider).
-Every provider is optional: failures are counted and shown to the user but never break a search.
+Keyed catalogues go through the `media-proxy` Edge Function, which does three things:
+- keeps the keys out of the app bundle;
+- caches responses in `api_cache` for all users (24 h for searches, 7 days for details), which keeps us inside rate limits;
+- returns results already mapped to the unified model.
 
-Before a commercial launch, review each API's terms. TMDB requires attribution and a commercial agreement for commercial use. MusicBrainz asks for a contact in the User-Agent (`src/lib/search/http.ts`).
+Keyless catalogues are called from the device, so each device stays inside its own rate limits. Centralising MusicBrainz, for example, would hit its 1 request/second limit.
 
-## Run
+> **Licensing before a commercial launch.** TMDB's free licence excludes commercial use, so a monetised app needs a written agreement. IGDB asks commercial users for a partnership. AniList is free below $150/month revenue. Comic Vine and Google Books were deliberately left out, because Comic Vine is non-commercial only and Google Books forbids charging without permission. Spotify's Web API is effectively closed to new apps.
+
+## Run locally
 
 ```bash
 npm install
-npx expo start        # scan the QR code with Expo Go, or press w for web
-npm test              # unit tests (vitest)
+cp .env.example .env.local   # optional: Supabase URL + publishable key
+npx expo start               # Expo Go for quick checks; press w for web
+npm test                     # vitest unit tests
 npm run typecheck
+npx expo lint
 ```
 
-Native store builds: `npx eas-cli@latest build -p ios|android` (EAS, no local Xcode/Android Studio required).
+Native modules (Apple Sign-In and others) need a development build: `npx eas-cli@latest build --profile development`.
+
+## Backend setup (Supabase)
+
+1. Create a project (EU region recommended for GDPR), then link it: `npx supabase link --project-ref <ref>`.
+2. Apply the schema with `npx supabase db push`. This runs `supabase/migrations/*`: tables, RLS, realtime, LWW triggers, entitlements, analytics, cache.
+3. Set the server secrets: `npx supabase secrets set TMDB_API_KEY=… TWITCH_CLIENT_ID=… TWITCH_CLIENT_SECRET=…`
+4. Deploy the functions: `npx supabase functions deploy media-proxy --no-verify-jwt` and `npx supabase functions deploy delete-account`.
+5. Configure Auth:
+   - enable the Email, Apple and Google providers;
+   - add the redirect URLs `omnishelf://auth-callback` and your web origin.
+6. Put `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` (or in EAS environment variables).
 
 ## Architecture
 
 ```
-src/app/            Expo Router screens: (tabs)/index|top|stats|profile, item/[id] modal
-src/components/     Shelf visuals (Plank, Cover/spine fallback, ShelfRow), search results
-src/lib/search/     Multi-provider search, ranking, dedupe, typo/translation resolution
-src/lib/io/         CSV parser, importers (Letterboxd/Goodreads/OmniShelf), exporters, file pick/share
-src/lib/languages.ts, dedupe.ts, enrich.ts   Title variants, language-independent duplicates, background enrichment
-src/lib/stats.ts    Pure stats computation
-src/lib/monetization.ts  Feature gate seam (everything unlocked for now)
-src/store/shelf.ts  Zustand store persisted to AsyncStorage (local-first)
+src/app/                 Expo Router screens: (tabs) home|library|lists|stats|profile, item/[id], list/[id],
+                         auth, settings, import-export, privacy
+src/components/          Design-system primitives (ui.tsx), Artwork, media cards/rows, search results
+src/theme/               Dark/light palettes, type scale, useTheme
+src/i18n/                Dictionaries + t()
+src/store/               shelf (library, lists, sync metadata, v1→v3 migration), settings, auth
+src/lib/search/          Multi-provider search, ranking, dedupe, typo/translation resolution, proxy client
+src/lib/details.ts       Rich metadata per source
+src/lib/sync.ts          Local-first push/pull + realtime
+src/lib/io/              CSV parser, importers, exporters, file pick/share
+src/lib/monetization.ts  Entitlements (free/Pro), RevenueCat-ready, all features open for now
+src/lib/analytics.ts     Opt-in anonymous events
+supabase/                Migrations, Edge Functions (media-proxy, delete-account), CLI config
+tests/                   vitest unit tests (pure logic)
 ```
 
-## Roadmap / monetization seams
+**Sync model.**
+- Each entity is one row (`data` jsonb + indexed columns), keyed by `(user_id, id)`.
+- Conflicts are resolved last-writer-wins on the client `updated_at`, enforced by a trigger.
+- Deletions sync as tombstones.
+- Devices pull by `server_updated_at`.
 
-- `canUse(feature)` in `src/lib/monetization.ts` is already the single gate for Pro features (cloud sync, advanced stats, themes, import/export). Planned: RevenueCat subscriptions, which need a development build instead of Expo Go.
-- Cloud sync: the store is local-first and versioned (`omnishelf-v1`). A backend (e.g. Supabase) can sync `items` and `topLists` as-is.
-- Further importers worth adding: MyAnimeList XML, Trakt, Spotify saved albums.
+## Monetization readiness (not active)
+
+`MONETIZATION_ENABLED = false`, so every feature is open.
+
+**Free tier:** unlimited library, search, statuses, import/export, sync.
+
+**Pro:** unlimited custom lists and tags, detailed stats, themes, advanced filters.
+
+Screens only call `canUse()` / `limitFor()`. The `entitlements` table is in place and RLS lets each user read only their own row. Activation needs three steps: add RevenueCat, add a webhook function that writes `entitlements`, then flip the flag.
+
+## Before store submission
+
+- Publish a privacy policy and set `EXPO_PUBLIC_PRIVACY_POLICY_URL`.
+- Add TMDB/IGDB attribution in the app.
+- Get commercial agreements once monetised.
+- Configure Apple/Google OAuth.
+- Use your own Apple Developer and Google Play accounts for TestFlight / Internal testing (`eas build` + `eas submit`).

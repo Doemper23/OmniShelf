@@ -1,6 +1,7 @@
 import { SearchResult } from '@/types';
 import { searchAniList } from './providers/anilist';
 import { searchOpenLibrary } from './providers/books';
+import { searchGames } from './providers/games';
 import { searchMusicBrainz } from './providers/music';
 import { searchScreen } from './providers/screen';
 import { spellingSuggestion } from './providers/spelling';
@@ -22,7 +23,7 @@ export interface SearchDeps {
 export const defaultDeps: SearchDeps = {
   resolve: resolveWithWikidata,
   suggest: spellingSuggestion,
-  providers: [searchOpenLibrary, searchScreen, searchAniList],
+  providers: [searchOpenLibrary, searchScreen, searchAniList, searchGames],
   singleShotProviders: [searchMusicBrainz],
 };
 

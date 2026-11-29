@@ -1,53 +1,8 @@
 import { SearchResult } from '@/types';
 import { fetchJson, q, yearOf } from '../http';
+import { proxyAvailable, proxySearch } from './proxy';
 
-const TMDB_KEY = process.env.EXPO_PUBLIC_TMDB_API_KEY;
-export const hasTmdb = !!TMDB_KEY;
-
-// ---------- TMDB (optional, needs a free API key) ----------
-interface TmdbItem {
-  id: number;
-  media_type: 'movie' | 'tv' | 'person';
-  title?: string;
-  name?: string;
-  original_title?: string;
-  original_name?: string;
-  original_language?: string;
-  genre_ids?: number[];
-  release_date?: string;
-  first_air_date?: string;
-  poster_path?: string | null;
-  popularity?: number;
-}
-const TMDB_ANIMATION_GENRE = 16;
-
-export async function searchTmdb(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-  if (!TMDB_KEY) return [];
-  const data = await fetchJson<{ results?: TmdbItem[] }>(
-    `https://api.themoviedb.org/3/search/multi?query=${q(query)}&include_adult=false&api_key=${TMDB_KEY}`,
-    { signal },
-  );
-  return (data.results ?? [])
-    .filter((r): r is TmdbItem & { media_type: 'movie' | 'tv' } => r.media_type === 'movie' || r.media_type === 'tv')
-    .slice(0, 10)
-    .map((r) => {
-      const title = r.title ?? r.name ?? '';
-      const original = r.original_title ?? r.original_name;
-      // Japanese animation is filed under Anime so it sits with the AniList results.
-      const isAnime = r.original_language === 'ja' && r.genre_ids?.includes(TMDB_ANIMATION_GENRE);
-      return {
-        key: `tmdb:${r.media_type}:${r.id}`,
-        provider: 'tmdb',
-        externalId: `${r.media_type}:${r.id}`,
-        category: isAnime ? 'anime' : r.media_type,
-        title,
-        altTitle: original && original !== title ? original : undefined,
-        year: yearOf(r.release_date || r.first_air_date),
-        coverUrl: r.poster_path ? `https://image.tmdb.org/t/p/w342${r.poster_path}` : undefined,
-        popularity: Math.min(1, Math.log10((r.popularity ?? 0) + 1) / 3),
-      } satisfies SearchResult;
-    });
-}
+const stripHtml = (s?: string | null) => (s ? s.replace(/<[^>]+>/g, '').trim() : undefined);
 
 // ---------- TVmaze (TV, no key) ----------
 interface TvmazeHit {
@@ -60,6 +15,12 @@ interface TvmazeHit {
     network?: { name: string } | null;
     webChannel?: { name: string } | null;
     weight?: number;
+    genres?: string[];
+    status?: string;
+    runtime?: number | null;
+    averageRuntime?: number | null;
+    summary?: string | null;
+    url?: string;
   };
 }
 
@@ -75,6 +36,13 @@ export async function searchTvmaze(query: string, signal?: AbortSignal): Promise
     creator: show.network?.name ?? show.webChannel?.name,
     coverUrl: show.image?.medium ?? undefined,
     popularity: (show.weight ?? 0) / 100,
+    details: {
+      synopsis: stripHtml(show.summary),
+      genres: show.genres?.length ? show.genres : undefined,
+      airingStatus: show.status,
+      runtimeMinutes: show.runtime ?? show.averageRuntime ?? undefined,
+      url: show.url,
+    },
   }));
 }
 
@@ -85,6 +53,10 @@ interface ItunesMovie {
   artistName?: string; // director
   releaseDate?: string;
   artworkUrl100?: string;
+  primaryGenreName?: string;
+  trackTimeMillis?: number;
+  longDescription?: string;
+  trackViewUrl?: string;
 }
 
 export async function searchItunesMovies(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
@@ -102,14 +74,27 @@ export async function searchItunesMovies(query: string, signal?: AbortSignal): P
     creator: m.artistName,
     coverUrl: m.artworkUrl100?.replace('100x100', '400x600'),
     popularity: 0.4,
+    details: {
+      synopsis: m.longDescription,
+      genres: m.primaryGenreName ? [m.primaryGenreName] : undefined,
+      runtimeMinutes: m.trackTimeMillis ? Math.round(m.trackTimeMillis / 60000) : undefined,
+    },
   }));
 }
 
+/**
+ * Movies & series: TMDB through the backend proxy when available (best data,
+ * localized titles); otherwise TVmaze + iTunes. If the proxy fails, fall back too.
+ */
 export async function searchScreen(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-  if (hasTmdb) return searchTmdb(query, signal);
+  if (proxyAvailable) {
+    try {
+      const r = await proxySearch('tmdb', query, signal);
+      if (r.length) return r;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+  }
   const [tv, movies] = await Promise.allSettled([searchTvmaze(query, signal), searchItunesMovies(query, signal)]);
-  return [
-    ...(tv.status === 'fulfilled' ? tv.value : []),
-    ...(movies.status === 'fulfilled' ? movies.value : []),
-  ];
+  return [...(tv.status === 'fulfilled' ? tv.value : []), ...(movies.status === 'fulfilled' ? movies.value : [])];
 }

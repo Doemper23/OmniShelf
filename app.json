@@ -5,14 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.omnishelf"
+      "bundleIdentifier": "app.omnishelf",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2B1D14",
+        "backgroundColor": "#0B0B0F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,10 +29,13 @@
     "plugins": [
       "expo-router",
       "expo-image",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser",
+      "expo-localization",
+      "expo-apple-authentication"
     ],
     "scheme": "omnishelf",
-    "backgroundColor": "#1F150E",
+    "backgroundColor": "#0B0B0F",
     "experiments": {
       "typedRoutes": true
     }

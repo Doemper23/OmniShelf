@@ -1,147 +1,182 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plank } from '@/components/Plank';
+import { MediaCard, openItem, progressRatio } from '@/components/Media';
 import { SearchResults } from '@/components/SearchResults';
-import { ShelfRow } from '@/components/ShelfRow';
+import { Artwork } from '@/components/Artwork';
+import { Button, EmptyState, Icon, Input, ProgressBar, Section } from '@/components/ui';
+import { categoryLabel, t } from '@/i18n';
+import { displayTitle } from '@/lib/languages';
 import { useSearch } from '@/lib/search/useSearch';
-import { selectList, useShelf } from '@/store/shelf';
-import { colors, fonts, space } from '@/theme';
-import { CATEGORIES } from '@/types';
+import { useTitleLanguage } from '@/store/settings';
+import { selectByStatus, useShelf } from '@/store/shelf';
+import { radius, space, type, useTheme } from '@/theme';
+import { CATEGORIES, ShelfItem } from '@/types';
 
-export default function ShelfScreen() {
+export default function HomeScreen() {
+  const p = useTheme();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const search = useSearch(query);
   const items = useShelf((s) => s.items);
-  const watchlist = useMemo(() => selectList(items, 'want'), [items]);
   const searching = query.trim().length >= 2;
+
+  const inProgress = useMemo(() => selectByStatus(items, 'in_progress'), [items]);
+  const queue = useMemo(() => selectByStatus(items, 'queue'), [items]);
+  const recent = useMemo(() => selectByStatus(items, 'completed').slice(0, 12), [items]);
+  const empty = Object.keys(items).length === 0;
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2200);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setToast(null), 2400);
+    return () => clearTimeout(id);
   }, [toast]);
 
   return (
-    <LinearGradient colors={[colors.wallLight, colors.wall]} style={{ flex: 1 }}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + space(4), paddingBottom: space(10) }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.brand}>OmniShelf</Text>
-        <Text style={styles.tagline}>One shelf for everything you want to watch, read & hear.</Text>
-
-        <View style={styles.searchWrap}>
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color={colors.muted} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Put something on the shelf…"
-              placeholderTextColor={colors.muted}
-              style={styles.input}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-              accessibilityLabel="Search movies, series, books, comics, albums and anime"
-            />
-            {query ? (
-              <Pressable onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
-                <Ionicons name="close-circle" size={18} color={colors.muted} />
-              </Pressable>
-            ) : null}
-          </View>
-          <Plank />
+    <View style={{ flex: 1, backgroundColor: p.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + space(4), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
+        <View style={{ paddingHorizontal: space(4), marginBottom: space(4) }}>
+          <Text style={{ ...type.display, color: p.text }}>{t('app.name')}</Text>
+          {!searching && empty ? <Text style={{ ...type.body, color: p.textMuted, marginTop: space(1) }}>{t('app.tagline')}</Text> : null}
         </View>
 
-        {toast ? <Text style={styles.toast}>✓ “{toast}” is on your shelf</Text> : null}
+        <View style={{ paddingHorizontal: space(4), marginBottom: space(4) }}>
+          <Input
+            icon="search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('home.searchPlaceholder')}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            accessibilityLabel={t('home.searchPlaceholder')}
+            right={
+              query ? (
+                <Pressable onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
+                  <Icon name="close-circle" size={18} color={p.textFaint} />
+                </Pressable>
+              ) : undefined
+            }
+          />
+        </View>
+
+        {toast ? (
+          <View style={{ marginHorizontal: space(4), marginBottom: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: p.success + '1F', flexDirection: 'row', gap: space(2), alignItems: 'center' }}>
+            <Icon name="checkmark-circle" size={18} color={p.success} />
+            <Text style={{ ...type.label, color: p.success, flex: 1 }}>{toast}</Text>
+          </View>
+        ) : null}
 
         {searching ? (
           <SearchResults
             {...search}
             query={query}
-            onAdded={(title) => {
-              setToast(title);
+            onAdded={(msg) => {
+              setToast(msg);
               setQuery('');
               Keyboard.dismiss();
             }}
           />
-        ) : watchlist.length ? (
-          CATEGORIES.map((c) => {
-            const list = watchlist.filter((i) => i.category === c);
-            return list.length ? <ShelfRow key={c} category={c} items={list} /> : null;
-          })
+        ) : empty ? (
+          <EmptyState
+            icon="library-outline"
+            title={t('home.emptyTitle')}
+            body={t('home.emptyBody')}
+            action={<Button label={t('home.importCta')} variant="secondary" icon="download-outline" onPress={() => router.push('/import-export')} />}
+          />
         ) : (
-          <EmptyShelf />
+          <>
+            {inProgress.length ? (
+              <Section title={t('home.continue')} style={{ marginTop: space(2) }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(4) }}>
+                  {inProgress.map((i) => (
+                    <ContinueCard key={i.id} item={i} />
+                  ))}
+                </ScrollView>
+              </Section>
+            ) : null}
+
+            {CATEGORIES.map((c) => {
+              const list = queue.filter((i) => i.category === c);
+              if (!list.length) return null;
+              return (
+                <Section
+                  key={c}
+                  title={`${t('home.upNext')} · ${categoryLabel(c, true)}`}
+                  action={
+                    <Text onPress={() => router.push({ pathname: '/library', params: { category: c, status: 'queue' } })} style={{ ...type.label, color: p.accent }}>
+                      {t('common.seeAll')}
+                    </Text>
+                  }
+                >
+                  <Carousel items={list} />
+                </Section>
+              );
+            })}
+
+            {recent.length ? (
+              <Section title={t('home.recentlyCompleted')}>
+                <Carousel items={recent} showStatus />
+              </Section>
+            ) : null}
+          </>
         )}
       </ScrollView>
-    </LinearGradient>
-  );
-}
-
-function EmptyShelf() {
-  return (
-    <View style={{ marginTop: space(6) }}>
-      {[0, 1, 2].map((row) => (
-        <View key={row} style={{ marginBottom: space(6) }}>
-          <View style={styles.ghostRow}>
-            {[0, 1, 2, 3].map((i) => (
-              <View key={i} style={[styles.ghost, { height: 96 + ((i * 17 + row * 11) % 30) }]} />
-            ))}
-          </View>
-          <Plank />
-        </View>
-      ))}
-      <Text style={styles.emptyText}>
-        Your shelf is empty.{'\n'}Type a title above — a film, series, book, comic, album or anime.
-      </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  brand: {
-    color: colors.brass,
-    fontFamily: fonts.serif,
-    fontSize: 34,
-    fontWeight: '700',
-    textAlign: 'center',
-    letterSpacing: 1,
-  },
-  tagline: { color: colors.paperDim, textAlign: 'center', marginTop: space(1), marginBottom: space(6), paddingHorizontal: space(6) },
-  searchWrap: { marginHorizontal: space(4), marginBottom: space(5) },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space(2),
-    backgroundColor: colors.paper,
-    borderRadius: 8,
-    paddingHorizontal: space(3),
-    marginHorizontal: space(3),
-    marginBottom: -2,
-    borderWidth: 2,
-    borderColor: colors.brass,
-  },
-  input: {
-    flex: 1,
-    paddingVertical: space(3),
-    fontSize: 16,
-    color: colors.wall,
-    fontFamily: fonts.serif,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
-  },
-  toast: { color: colors.success, textAlign: 'center', marginBottom: space(3), fontWeight: '600' },
-  ghostRow: { flexDirection: 'row', gap: space(3), paddingHorizontal: space(5), alignItems: 'flex-end' },
-  ghost: {
-    width: 64,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.cardBorder,
-    borderRadius: 3,
-  },
-  emptyText: { color: colors.paperDim, textAlign: 'center', lineHeight: 22, paddingHorizontal: space(8) },
-});
+function Carousel({ items, showStatus }: { items: ShelfItem[]; showStatus?: boolean }) {
+  const { width } = useWindowDimensions();
+  const cardW = Math.min(128, Math.max(104, (Math.min(width, 720) - space(8)) / 3.3));
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(4) }}>
+      {items.slice(0, 20).map((i) => (
+        <MediaCard key={i.id} item={i} width={cardW} showStatus={showStatus} />
+      ))}
+    </ScrollView>
+  );
+}
+
+/** Wide card for items in progress, with a one-tap "+1" step. */
+function ContinueCard({ item }: { item: ShelfItem }) {
+  const p = useTheme();
+  const lang = useTitleLanguage();
+  const setProgress = useShelf((s) => s.setProgress);
+  const ratio = progressRatio(item);
+  const pr = item.progress;
+  const step = pr?.unit === 'percent' ? 10 : 1;
+  return (
+    <Pressable
+      onPress={() => openItem(item.id)}
+      style={({ pressed }) => ({ width: 272, flexDirection: 'row', gap: space(3), padding: space(3), borderRadius: radius.lg, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.9 : 1 })}
+    >
+      <Artwork category={item.category} title={item.title} uri={item.coverUrl} width={64} aspect={2 / 3} rounded={radius.sm} />
+      <View style={{ flex: 1, justifyContent: 'space-between' }}>
+        <View>
+          <Text numberOfLines={2} style={{ ...type.label, color: p.text }}>
+            {displayTitle(item, lang)}
+          </Text>
+          <Text style={{ ...type.caption, color: p.textMuted, marginTop: 2 }}>
+            {pr ? `${t(`unit.${pr.unit}` as 'unit.page', { count: pr.current })}${pr.total ? ` ${t('item.progressOf', { total: pr.total })}` : ''}` : categoryLabel(item.category)}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+          <View style={{ flex: 1 }}>{ratio != null ? <ProgressBar value={ratio} /> : null}</View>
+          {pr ? (
+            <Pressable
+              onPress={() => setProgress(item.id, pr.current + step)}
+              accessibilityLabel="Increase progress"
+              hitSlop={8}
+              style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="add" size={18} color={p.accent} />
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+}

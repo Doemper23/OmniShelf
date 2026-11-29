@@ -11,6 +11,14 @@ interface AniMedia {
   popularity?: number;
   staff?: { nodes?: { name?: { full?: string } }[] };
   studios?: { nodes?: { name: string }[] };
+  description?: string | null;
+  genres?: string[];
+  episodes?: number | null;
+  chapters?: number | null;
+  volumes?: number | null;
+  duration?: number | null;
+  status?: string | null;
+  siteUrl?: string;
 }
 
 const QUERY = `
@@ -24,6 +32,7 @@ query ($search: String) {
       popularity
       studios(isMain: true) { nodes { name } }
       staff(perPage: 1) { nodes { name { full } } }
+      description(asHtml: false) genres episodes chapters volumes duration status siteUrl
     }
   }
 }`;
@@ -55,6 +64,17 @@ export async function searchAniList(query: string, signal?: AbortSignal): Promis
       creator: m.type === 'ANIME' ? m.studios?.nodes?.[0]?.name : m.staff?.nodes?.[0]?.name?.full,
       coverUrl: m.coverImage?.large,
       popularity: Math.min(1, Math.log10((m.popularity ?? 0) + 1) / 6),
+      details: {
+        synopsis: m.description?.replace(/<[^>]+>/g, '').trim() || undefined,
+        genres: m.genres?.length ? m.genres : undefined,
+        episodes: m.episodes ?? undefined,
+        chapters: m.chapters ?? undefined,
+        volumes: m.volumes ?? undefined,
+        runtimeMinutes: m.duration ?? undefined,
+        airingStatus: m.status ? m.status.charAt(0) + m.status.slice(1).toLowerCase().replace(/_/g, ' ') : undefined,
+        writers: m.type === 'MANGA' ? (m.staff?.nodes?.map((n) => n.name?.full).filter((x): x is string => !!x) ?? undefined) : undefined,
+        url: m.siteUrl,
+      },
     } satisfies SearchResult;
   });
 }

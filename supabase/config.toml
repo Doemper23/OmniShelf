@@ -1,0 +1,11 @@
+# Minimal Supabase CLI config for OmniShelf. `supabase link --project-ref <ref>` then
+# `supabase db push` and `supabase functions deploy` deploy everything in this folder.
+project_id = "omnishelf"
+
+[functions.media-proxy]
+# Public: local-only (signed-out) users can search games/movies too. The function
+# rate-limits per IP and only proxies whitelisted operations.
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = true

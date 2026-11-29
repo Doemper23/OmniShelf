@@ -1,32 +1,70 @@
-export const CATEGORIES = ['movie', 'tv', 'book', 'comic', 'album', 'anime'] as const;
+/**
+ * Unified Media Entity model. Every external catalogue (TMDB, IGDB, Open Library,
+ * AniList, MusicBrainz, …) is mapped into these shapes, so the rest of the app never
+ * sees provider-specific structures.
+ */
+
+/** Display order of categories (search tabs, library filters, stats). */
+export const CATEGORIES = ['movie', 'tv', 'book', 'comic', 'game', 'album', 'anime'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** "want" = on the shelf, waiting to be consumed. "done" = finished. */
-export type Status = 'want' | 'done';
+export const STATUSES = ['queue', 'in_progress', 'completed', 'dropped'] as const;
+export type Status = (typeof STATUSES)[number];
+
+export type ProgressUnit = 'episode' | 'page' | 'issue' | 'chapter' | 'percent';
 
 export interface CategoryMeta {
-  label: string;
-  plural: string;
-  /** Verb used for the "finished" state, e.g. "Watched". */
-  doneVerb: string;
-  /** Imperative used for the action, e.g. "Mark as watched". */
-  doneAction: string;
+  /** Ionicons glyph name. */
   icon: string;
-  /** Cover aspect ratio (width / height). Albums are square. */
+  /** Cover aspect ratio (width / height). Albums are square, games/films posters 2:3. */
   aspect: number;
+  /** Accent used for small category markers (dots, chips). */
   color: string;
+  /** Unit used for progress tracking while "in progress", if any. */
+  progressUnit?: ProgressUnit;
 }
 
 export const CATEGORY_META: Record<Category, CategoryMeta> = {
-  movie: { label: 'Movie', plural: 'Movies', doneVerb: 'Watched', doneAction: 'Mark as watched', icon: '🎬', aspect: 2 / 3, color: '#C0583B' },
-  tv: { label: 'TV series', plural: 'TV series', doneVerb: 'Watched', doneAction: 'Mark as watched', icon: '📺', aspect: 2 / 3, color: '#4F7CAC' },
-  book: { label: 'Book', plural: 'Books', doneVerb: 'Read', doneAction: 'Mark as read', icon: '📖', aspect: 2 / 3, color: '#6A8F4E' },
-  comic: { label: 'Comic', plural: 'Comics', doneVerb: 'Read', doneAction: 'Mark as read', icon: '💥', aspect: 2 / 3, color: '#C9A227' },
-  album: { label: 'Album', plural: 'Albums', doneVerb: 'Listened', doneAction: 'Mark as listened', icon: '💿', aspect: 1, color: '#8E5DA8' },
-  anime: { label: 'Anime', plural: 'Anime', doneVerb: 'Watched', doneAction: 'Mark as watched', icon: '🌸', aspect: 2 / 3, color: '#D46A8E' },
+  movie: { icon: 'film-outline', aspect: 2 / 3, color: '#F26D6D' },
+  tv: { icon: 'tv-outline', aspect: 2 / 3, color: '#5EA8FF', progressUnit: 'episode' },
+  book: { icon: 'book-outline', aspect: 2 / 3, color: '#5ED39A', progressUnit: 'page' },
+  comic: { icon: 'flash-outline', aspect: 2 / 3, color: '#FFC24B', progressUnit: 'issue' },
+  game: { icon: 'game-controller-outline', aspect: 3 / 4, color: '#B58CFF', progressUnit: 'percent' },
+  album: { icon: 'disc-outline', aspect: 1, color: '#FF8FCB' },
+  anime: { icon: 'sparkles-outline', aspect: 2 / 3, color: '#4FD6E0', progressUnit: 'episode' },
 };
 
-/** A candidate returned by search, before it is put on the shelf. */
+/** Rich, category-specific metadata. Every field is optional: providers fill what they know. */
+export interface MediaDetails {
+  synopsis?: string;
+  genres?: string[];
+  /** Film/episode runtime in minutes. */
+  runtimeMinutes?: number;
+  /** Books. */
+  pages?: number;
+  isbn?: string;
+  publisher?: string;
+  /** Comics. */
+  issueNumber?: string;
+  writers?: string[];
+  artists?: string[];
+  /** Series / anime. */
+  seasons?: number;
+  episodes?: number;
+  airingStatus?: string;
+  /** Comics/manga. */
+  chapters?: number;
+  volumes?: number;
+  /** Games. */
+  platforms?: string[];
+  developer?: string;
+  /** Albums. */
+  tracklist?: { title: string; lengthSeconds?: number }[];
+  /** Link to the source page. */
+  url?: string;
+}
+
+/** A candidate returned by search, before it is saved. */
 export interface SearchResult {
   /** Stable key: `${provider}:${externalId}` */
   key: string;
@@ -41,31 +79,65 @@ export interface SearchResult {
   year?: number;
   creator?: string;
   coverUrl?: string;
+  /** Metadata the search response already contained (saves a details request). */
+  details?: MediaDetails;
   /** 0..1, provider-specific popularity hint used for ranking. */
   popularity?: number;
   /** 0..1, filled in by the ranker. */
   score?: number;
 }
 
+export interface Progress {
+  current: number;
+  total?: number;
+  unit: ProgressUnit;
+}
+
 export interface ShelfItem {
+  /** Client-generated UUID, also the primary key in the cloud. */
   id: string;
   sourceKey: string;
   category: Category;
   title: string;
   altTitle?: string;
-  /** Title variants by language code. */
   titles?: Record<string, string>;
   year?: number;
   creator?: string;
   coverUrl?: string;
+  details?: MediaDetails;
+  detailsFetchedAt?: number;
+
   status: Status;
-  addedAt: number;
-  finishedAt?: number;
-  /** 1..5 */
+  progress?: Progress;
+  /** 1..5 (stored as number to allow half stars later). Allowed in every status. */
   rating?: number;
   note?: string;
+  tags?: string[];
+
+  addedAt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  /** Last local modification; drives sync conflict resolution (last writer wins). */
+  updatedAt: number;
+
   /** Where the item came from when imported, e.g. "letterboxd". */
   importedFrom?: string;
   /** Last time background enrichment (cover / title variants) ran for this item. */
   enrichedAt?: number;
+}
+
+export type CollectionKind = 'list' | 'top10';
+
+/** A user collection. Custom lists mix categories; Top 10s are ranked, single-category. */
+export interface Collection {
+  id: string;
+  kind: CollectionKind;
+  name: string;
+  description?: string;
+  /** For top10 lists. */
+  category?: Category;
+  /** Ordered. */
+  itemIds: string[];
+  createdAt: number;
+  updatedAt: number;
 }

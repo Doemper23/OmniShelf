@@ -1,94 +1,86 @@
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ItemRow } from '@/components/ItemRow';
-import { selectList, useShelf } from '@/store/shelf';
-import { colors, fonts, space } from '@/theme';
-import { CATEGORIES, CATEGORY_META, Category, Status } from '@/types';
+import { router } from 'expo-router';
+import { ScrollView, Text, View } from 'react-native';
+import { Button, Card, Icon, ListRow, Muted } from '@/components/ui';
+import { t } from '@/i18n';
+import { hasBackend } from '@/lib/backend';
+import { TITLE_LANGUAGES } from '@/lib/languages';
+import { MONETIZATION_ENABLED } from '@/lib/monetization';
+import { syncNow, useSync } from '@/lib/sync';
+import { useAuth } from '@/store/auth';
+import { useSettings } from '@/store/settings';
+import { useShelf } from '@/store/shelf';
+import { radius, space, type, useTheme } from '@/theme';
 
 export default function ProfileScreen() {
-  const items = useShelf((s) => s.items);
-  const [category, setCategory] = useState<Category | null>(null);
-  const [status, setStatus] = useState<Status>('want');
-  const list = useMemo(() => selectList(items, status, category ?? undefined), [items, status, category]);
-
-  const counts = useMemo(() => {
-    const all = Object.values(items);
-    return CATEGORIES.map((c) => ({
-      c,
-      want: all.filter((i) => i.category === c && i.status === 'want').length,
-      done: all.filter((i) => i.category === c && i.status === 'done').length,
-    }));
-  }, [items]);
-
-  const doneLabel = category ? CATEGORY_META[category].doneVerb : 'Finished';
+  const p = useTheme();
+  const user = useAuth((s) => s.user);
+  const sync = useSync();
+  const count = useShelf((s) => Object.keys(s.items).length);
+  const lists = useShelf((s) => Object.values(s.collections).filter((c) => c.kind === 'list').length);
+  const lang = useSettings((s) => s.titleLanguage);
+  const theme = useSettings((s) => s.themeMode);
 
   return (
-    <FlatList
-      data={list}
-      keyExtractor={(i) => i.id}
-      renderItem={({ item }) => <ItemRow item={item} />}
-      ListHeaderComponent={
-        <View>
-          <View style={styles.grid}>
-            {counts.map(({ c, want, done }) => (
-              <Pressable
-                key={c}
-                style={[styles.tile, category === c && styles.tileActive]}
-                onPress={() => setCategory(category === c ? null : c)}
-              >
-                <Text style={styles.tileIcon}>{CATEGORY_META[c].icon}</Text>
-                <Text style={styles.tileLabel}>{CATEGORY_META[c].plural}</Text>
-                <Text style={styles.tileNums}>
-                  {want} on shelf · {done} {CATEGORY_META[c].doneVerb.toLowerCase()}
-                </Text>
-              </Pressable>
-            ))}
+    <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12), gap: space(4) }}>
+      <Card style={{ gap: space(3) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={user ? 'person' : 'person-outline'} size={24} color={p.accent} />
           </View>
-          <View style={styles.segment}>
-            {(['want', 'done'] as const).map((s) => (
-              <Pressable key={s} style={[styles.seg, status === s && styles.segActive]} onPress={() => setStatus(s)}>
-                <Text style={[styles.segText, status === s && styles.segTextActive]}>
-                  {s === 'want' ? 'On the shelf' : doneLabel}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={{ flex: 1 }}>
+            <Text style={{ ...type.heading, color: p.text }} numberOfLines={1}>
+              {user?.email ?? t('app.name')}
+            </Text>
+            <Text style={{ ...type.caption, color: p.textMuted, marginTop: 2 }}>
+              {t('common.items', { count })} · {lists} {t('tabs.lists').toLowerCase()}
+            </Text>
           </View>
         </View>
-      }
-      ListEmptyComponent={<Text style={styles.empty}>Nothing here yet.</Text>}
-      contentContainerStyle={{ paddingBottom: space(10) }}
-    />
+
+        {!hasBackend ? (
+          <Muted style={{ fontSize: 13 }}>{t('profile.backendMissing')}</Muted>
+        ) : user ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+            <Icon
+              name={sync.status === 'error' ? 'cloud-offline-outline' : 'cloud-done-outline'}
+              size={18}
+              color={sync.status === 'error' ? p.danger : p.success}
+            />
+            <Text style={{ ...type.caption, color: sync.status === 'error' ? p.danger : p.textMuted, flex: 1 }} numberOfLines={2}>
+              {sync.status === 'syncing'
+                ? t('profile.syncing')
+                : sync.status === 'error'
+                  ? t('profile.syncError', { message: sync.error ?? '' })
+                  : sync.lastSyncedAt
+                    ? t('profile.syncedAt', { time: new Date(sync.lastSyncedAt).toLocaleTimeString() })
+                    : ''}
+            </Text>
+            <Button label={t('profile.sync')} small variant="secondary" icon="sync" onPress={() => void syncNow()} loading={sync.status === 'syncing'} />
+          </View>
+        ) : (
+          <>
+            <Muted style={{ fontSize: 13 }}>{t('profile.localOnly')}</Muted>
+            <Button label={t('profile.signIn')} icon="log-in-outline" onPress={() => router.push('/auth')} />
+          </>
+        )}
+      </Card>
+
+      <Card style={{ paddingVertical: space(1) }}>
+        <ListRow icon="color-palette-outline" label={t('profile.appearance')} value={t(`settings.theme${theme[0].toUpperCase()}${theme.slice(1)}` as 'settings.themeDark')} onPress={() => router.push('/settings')} />
+        <ListRow icon="language-outline" label={t('profile.titleLanguage')} value={TITLE_LANGUAGES.find((l) => l.code === lang)?.name} onPress={() => router.push('/settings')} />
+        <ListRow icon="swap-horizontal-outline" label={t('profile.importExport')} onPress={() => router.push('/import-export')} />
+        <ListRow icon="shield-checkmark-outline" label={t('profile.privacy')} onPress={() => router.push('/privacy')} />
+      </Card>
+
+      {MONETIZATION_ENABLED ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(4), borderRadius: radius.lg, backgroundColor: p.accentSoft }}>
+          <Icon name="sparkles" size={18} color={p.accent} />
+          <Text style={{ ...type.label, color: p.accent, flex: 1 }}>{t('pro.title')}</Text>
+          <Text style={{ ...type.caption, color: p.accent }}>{t('pro.comingSoon')}</Text>
+        </View>
+      )}
+
+      {user ? <Button label={t('profile.signOut')} variant="ghost" onPress={() => void useAuth.getState().signOut()} /> : null}
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2), padding: space(4) },
-  tile: {
-    width: '31.5%',
-    flexGrow: 1,
-    minWidth: 100,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    padding: space(3),
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-  },
-  tileActive: { borderColor: colors.brass },
-  tileIcon: { fontSize: 20 },
-  tileLabel: { color: colors.paper, fontFamily: fonts.serif, fontWeight: '700', marginTop: space(1) },
-  tileNums: { color: colors.muted, fontSize: 11, marginTop: 2 },
-  segment: {
-    flexDirection: 'row',
-    marginHorizontal: space(4),
-    marginVertical: space(2),
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    overflow: 'hidden',
-  },
-  seg: { flex: 1, padding: space(2.5), alignItems: 'center' },
-  segActive: { backgroundColor: colors.card },
-  segText: { color: colors.muted, fontWeight: '600' },
-  segTextActive: { color: colors.brass },
-  empty: { color: colors.muted, textAlign: 'center', marginTop: space(8) },
-});
