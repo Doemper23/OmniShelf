@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { computeStats } from '@/lib/stats';
+import { displayTitle } from '@/lib/languages';
+import { useTitleLanguage } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { colors, fonts, space } from '@/theme';
 import { CATEGORY_META } from '@/types';
@@ -12,6 +14,7 @@ export default function StatsScreen() {
   const items = useShelf((s) => s.items);
   const stats = useMemo(() => computeStats(Object.values(items)), [items]);
   const [month, setMonth] = useState<number | null>(null);
+  const lang = useTitleLanguage();
   const maxCat = Math.max(1, ...stats.byCategory.map((c) => c.done));
   const maxMonth = Math.max(1, ...stats.monthly.map((m) => m.count));
   const selected = month ?? stats.monthly.length - 1;
@@ -74,7 +77,7 @@ export default function StatsScreen() {
         <>
           <Text style={styles.h}>Waiting the longest</Text>
           <View style={styles.card}>
-            <Text style={styles.oldTitle}>{stats.oldestWaiting.title}</Text>
+            <Text style={styles.oldTitle}>{displayTitle(stats.oldestWaiting, lang)}</Text>
             <Text style={styles.caption}>
               On your shelf since {new Date(stats.oldestWaiting.addedAt).toLocaleDateString()}
             </Text>

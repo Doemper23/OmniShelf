@@ -36,6 +36,8 @@ export interface SearchResult {
   title: string;
   /** Title in the original language or the user's language, if different. */
   altTitle?: string;
+  /** Title variants by language code (from Wikidata), e.g. { en: 'East of Eden', hu: 'Édentől keletre' }. */
+  titles?: Record<string, string>;
   year?: number;
   creator?: string;
   coverUrl?: string;
@@ -51,6 +53,8 @@ export interface ShelfItem {
   category: Category;
   title: string;
   altTitle?: string;
+  /** Title variants by language code. */
+  titles?: Record<string, string>;
   year?: number;
   creator?: string;
   coverUrl?: string;
@@ -60,4 +64,8 @@ export interface ShelfItem {
   /** 1..5 */
   rating?: number;
   note?: string;
+  /** Where the item came from when imported, e.g. "letterboxd". */
+  importedFrom?: string;
+  /** Last time background enrichment (cover / title variants) ran for this item. */
+  enrichedAt?: number;
 }

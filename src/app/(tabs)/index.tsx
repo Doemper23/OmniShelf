@@ -63,6 +63,7 @@ export default function ShelfScreen() {
         {searching ? (
           <SearchResults
             {...search}
+            query={query}
             onAdded={(title) => {
               setToast(title);
               setQuery('');

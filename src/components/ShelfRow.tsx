@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { displayTitle } from '@/lib/languages';
+import { useTitleLanguage } from '@/store/settings';
 import { colors, fonts, space } from '@/theme';
 import { CATEGORY_META, Category, ShelfItem } from '@/types';
 import { Cover } from './Cover';
@@ -9,6 +11,7 @@ const COVER_HEIGHT = 132;
 
 export function ShelfRow({ category, items }: { category: Category; items: ShelfItem[] }) {
   const meta = CATEGORY_META[category];
+  const lang = useTitleLanguage();
   return (
     <View style={styles.row}>
       <View style={styles.labelPlate}>
@@ -22,11 +25,11 @@ export function ShelfRow({ category, items }: { category: Category; items: Shelf
           <Pressable
             key={item.id}
             accessibilityRole="button"
-            accessibilityLabel={`${item.title}, ${meta.label}`}
+            accessibilityLabel={`${displayTitle(item, lang)}, ${meta.label}`}
             onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
             style={({ pressed }) => [styles.item, pressed && { transform: [{ translateY: -6 }] }]}
           >
-            <Cover category={item.category} title={item.title} coverUrl={item.coverUrl} height={COVER_HEIGHT} />
+            <Cover category={item.category} title={displayTitle(item, lang)} coverUrl={item.coverUrl} height={COVER_HEIGHT} />
           </Pressable>
         ))}
       </ScrollView>

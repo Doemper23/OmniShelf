@@ -27,7 +27,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-image"
+      "expo-image",
+      "expo-sharing"
     ],
     "scheme": "omnishelf",
     "backgroundColor": "#1F150E",

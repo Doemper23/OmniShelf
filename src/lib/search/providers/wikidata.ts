@@ -1,4 +1,5 @@
 import { Category, SearchResult } from '@/types';
+import { TITLE_LANGUAGE_CODES, TitleMap } from '../../languages';
 import { normalizeTitle, titleSimilarity } from '../../text';
 import { fetchJson, q, yearOf } from '../http';
 
@@ -77,14 +78,24 @@ function claimYear(e: Entity): number | undefined {
 }
 
 /** The label (in any language) closest to what the user typed, e.g. "Édentől keletre". */
-function matchedLabel(e: Entity, query: string): string | undefined {
-  let best: { value: string; score: number } | undefined;
-  for (const { value } of Object.values(e.labels ?? {})) {
+function matchedLabel(e: Entity, query: string): { lang: string; value: string } | undefined {
+  let best: { lang: string; value: string; score: number } | undefined;
+  for (const [lang, { value }] of Object.entries(e.labels ?? {})) {
     const score = titleSimilarity(query, value);
-    if (score > 0.8 && (!best || score > best.score)) best = { value, score };
+    if (score > 0.8 && (!best || score > best.score)) best = { lang, value, score };
   }
   const en = e.labels?.en?.value;
-  return best && (!en || normalizeTitle(best.value) !== normalizeTitle(en)) ? best.value : undefined;
+  return best && (!en || normalizeTitle(best.value) !== normalizeTitle(en)) ? best : undefined;
+}
+
+/** Labels in the languages we keep (plus any extra ones), as a compact lang -> title map. */
+export function pickTitles(e: Entity, extraLangs: string[] = []): TitleMap {
+  const out: TitleMap = {};
+  for (const lang of new Set([...TITLE_LANGUAGE_CODES, ...extraLangs])) {
+    const v = e.labels?.[lang]?.value;
+    if (v) out[lang] = v;
+  }
+  return out;
 }
 
 export function categoryFromClasses(classIds: string[]): Category | undefined {
@@ -118,7 +129,8 @@ export async function resolveWithWikidata(
     const category = categoryFromClasses(claimIds(e, 'P31'));
     if (!category) continue; // not a media work
     const en = e.labels?.en?.value;
-    const local = matchedLabel(e, query) ?? (userLang !== 'en' ? e.labels?.[userLang]?.value : undefined);
+    const matched = matchedLabel(e, query);
+    const local = matched?.value ?? (userLang !== 'en' ? e.labels?.[userLang]?.value : undefined);
     const title = en ?? local;
     if (!title) continue;
     if (en && !englishTitles.includes(en)) englishTitles.push(en);
@@ -129,9 +141,41 @@ export async function resolveWithWikidata(
       category,
       title,
       altTitle: local && local !== title ? local : undefined,
+      titles: pickTitles(e, [userLang, ...(matched ? [matched.lang] : [])]),
       year: claimYear(e),
       popularity: 0.3,
     });
   }
   return { englishTitles, results };
+}
+
+/**
+ * Looks up title variants for an item already on the shelf (added from a provider
+ * without Wikidata data, or imported). Picks the entity with the same category,
+ * a closely matching label and (when both known) a year within ±1.
+ */
+export async function fetchTitleVariants(
+  item: { title: string; category: Category; year?: number },
+  signal?: AbortSignal,
+): Promise<TitleMap | undefined> {
+  const search = await fetchJson<SearchResponse>(
+    `${API}?action=query&list=search&srsearch=${q(item.title)}&srnamespace=0&srlimit=6&format=json&origin=*`,
+    { signal },
+  );
+  const ids = (search.query?.search ?? []).map((s) => s.title).filter((t) => /^Q\d+$/.test(t));
+  if (!ids.length) return undefined;
+  const data = await fetchJson<EntitiesResponse>(
+    `${API}?action=wbgetentities&ids=${ids.join('|')}&props=labels|claims&languages=${TITLE_LANGUAGE_CODES.join('|')}&format=json&origin=*`,
+    { signal },
+  );
+  let best: { titles: TitleMap; score: number } | undefined;
+  for (const id of ids) {
+    const e = data.entities?.[id];
+    if (!e || categoryFromClasses(claimIds(e, 'P31')) !== item.category) continue;
+    const year = claimYear(e);
+    if (item.year && year && Math.abs(item.year - year) > 1) continue;
+    const score = Math.max(0, ...Object.values(e.labels ?? {}).map((l) => titleSimilarity(item.title, l.value)));
+    if (score >= 0.85 && (!best || score > best.score)) best = { titles: pickTitles(e), score };
+  }
+  return best?.titles;
 }

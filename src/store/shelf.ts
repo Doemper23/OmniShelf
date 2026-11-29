@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { findDuplicate } from '@/lib/dedupe';
+import { mergeTitles } from '@/lib/languages';
 import { Category, SearchResult, ShelfItem, Status } from '@/types';
 
 export const TOP_LIST_SIZE = 10;
@@ -16,9 +18,24 @@ export interface ShelfState {
   setNote: (id: string, note: string) => void;
   remove: (id: string) => void;
 
+  /** Patch fields that come from enrichment (cover, title variants). */
+  enrich: (id: string, patch: Pick<ShelfItem, 'coverUrl' | 'titles' | 'creator' | 'year'>) => void;
+  importItems: (incoming: IncomingItem[], topLists?: ShelfState['topLists']) => ImportSummary;
+
   addToTop: (id: string) => boolean;
   removeFromTop: (category: Category, id: string) => void;
   moveInTop: (category: Category, id: string, delta: -1 | 1) => void;
+}
+
+/** An item arriving from an import. `id` is only set for OmniShelf backups (used to remap top lists). */
+export type IncomingItem = Omit<ShelfItem, 'id'> & { id?: string };
+
+export interface ImportSummary {
+  added: number;
+  /** Existing items that got new info (finished state, rating, cover, variants). */
+  updated: number;
+  /** Exact duplicates with nothing new. */
+  unchanged: number;
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -26,14 +43,23 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 /** Pure reducers, kept separate so they are unit-testable without storage. */
 export const reducers = {
   add(state: Pick<ShelfState, 'items'>, r: SearchResult, status: Status, now = Date.now()) {
-    const existing = Object.values(state.items).find((i) => i.sourceKey === r.key);
-    if (existing) return { items: state.items, item: existing };
+    // Language-independent: "Édentől keletre" and "East of Eden" (same category & year) are one item.
+    const existing = findDuplicate(Object.values(state.items), { ...r, sourceKey: r.key });
+    if (existing) {
+      const titles = mergeTitles(existing.titles, r.titles);
+      if (titles === existing.titles || JSON.stringify(titles) === JSON.stringify(existing.titles)) {
+        return { items: state.items, item: existing };
+      }
+      const item = { ...existing, titles };
+      return { items: { ...state.items, [item.id]: item }, item };
+    }
     const item: ShelfItem = {
       id: newId(),
       sourceKey: r.key,
       category: r.category,
       title: r.title,
       altTitle: r.altTitle,
+      titles: r.titles,
       year: r.year,
       creator: r.creator,
       coverUrl: r.coverUrl,
@@ -42,6 +68,61 @@ export const reducers = {
       finishedAt: status === 'done' ? now : undefined,
     };
     return { items: { ...state.items, [item.id]: item }, item };
+  },
+
+  /**
+   * Merges imported items. Duplicates (any language) are upgraded, never downgraded:
+   * "done" wins over "want", existing ratings/notes are kept, missing data is filled in.
+   */
+  importItems(
+    state: Pick<ShelfState, 'items' | 'topLists'>,
+    incoming: IncomingItem[],
+    incomingTop?: ShelfState['topLists'],
+  ): { items: Record<string, ShelfItem>; topLists: ShelfState['topLists']; summary: ImportSummary } {
+    const items = { ...state.items };
+    const idMap: Record<string, string> = {};
+    const summary: ImportSummary = { added: 0, updated: 0, unchanged: 0 };
+
+    for (const inc of incoming) {
+      const dup = findDuplicate(Object.values(items), inc);
+      if (!dup) {
+        const id = newId() + summary.added.toString(36);
+        items[id] = { ...inc, id };
+        if (inc.id) idMap[inc.id] = id;
+        summary.added++;
+        continue;
+      }
+      if (inc.id) idMap[inc.id] = dup.id;
+      const merged: ShelfItem = {
+        ...dup,
+        status: dup.status === 'done' || inc.status === 'done' ? 'done' : 'want',
+        finishedAt: dup.finishedAt ?? inc.finishedAt ?? (inc.status === 'done' ? Date.now() : undefined),
+        rating: dup.rating ?? inc.rating,
+        note: dup.note || inc.note,
+        coverUrl: dup.coverUrl ?? inc.coverUrl,
+        creator: dup.creator ?? inc.creator,
+        year: dup.year ?? inc.year,
+        titles: mergeTitles(dup.titles, inc.titles),
+        addedAt: Math.min(dup.addedAt, inc.addedAt),
+      };
+      if (JSON.stringify(merged) === JSON.stringify(dup)) summary.unchanged++;
+      else {
+        items[dup.id] = merged;
+        summary.updated++;
+      }
+    }
+
+    let topLists = state.topLists;
+    if (incomingTop) {
+      topLists = { ...state.topLists };
+      for (const [cat, ids] of Object.entries(incomingTop) as [Category, string[]][]) {
+        // Existing rankings win; imported ones only fill empty categories.
+        if (topLists[cat]?.length) continue;
+        const mapped = ids.map((id) => idMap[id]).filter((id): id is string => !!id && !!items[id]);
+        if (mapped.length) topLists[cat] = Array.from(new Set(mapped)).slice(0, TOP_LIST_SIZE);
+      }
+    }
+    return { items, topLists, summary };
   },
 
   addToTop(topLists: ShelfState['topLists'], item: ShelfItem) {
@@ -101,6 +182,31 @@ export const useShelf = create<ShelfState>()(
           };
         }),
 
+      enrich: (id, patch) =>
+        set((s) => {
+          const item = s.items[id];
+          if (!item) return s;
+          return {
+            items: {
+              ...s.items,
+              [id]: {
+                ...item,
+                coverUrl: item.coverUrl ?? patch.coverUrl,
+                creator: item.creator ?? patch.creator,
+                year: item.year ?? patch.year,
+                titles: mergeTitles(item.titles, patch.titles),
+                enrichedAt: Date.now(),
+              },
+            },
+          };
+        }),
+
+      importItems: (incoming, top) => {
+        const { items, topLists, summary } = reducers.importItems(get(), incoming, top);
+        set({ items, topLists });
+        return summary;
+      },
+
       addToTop: (id) => {
         const item = get().items[id];
         if (!item) return false;
@@ -118,7 +224,9 @@ export const useShelf = create<ShelfState>()(
     }),
     {
       name: 'omnishelf-v1',
-      version: 1,
+      // v2 added optional fields only (titles, importedFrom, enrichedAt): no data migration needed.
+      version: 2,
+      migrate: (persisted) => persisted as ShelfState,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({ items: s.items, topLists: s.topLists }),
     },

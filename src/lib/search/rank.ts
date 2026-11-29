@@ -1,4 +1,5 @@
 import { Category, SearchResult } from '@/types';
+import { mergeTitles, titleKeys } from '../languages';
 import { normalizeTitle, titleSimilarity } from '../text';
 
 /** Results scoring below this against every query variant are dropped. */
@@ -9,7 +10,7 @@ const PROVIDER_PRIORITY: Record<string, number> = {
 };
 
 export function scoreResult(r: SearchResult, variants: string[]): number {
-  const titles = [r.title, r.altTitle].filter((t): t is string => !!t);
+  const titles = [r.title, r.altTitle, ...Object.values(r.titles ?? {})].filter((t): t is string => !!t);
   let best = 0;
   for (const v of variants) for (const t of titles) best = Math.max(best, titleSimilarity(v, t));
   return best * 0.8 + (r.popularity ?? 0) * 0.15 + (r.coverUrl ? 0.05 : 0);
@@ -19,7 +20,9 @@ function sameWork(a: SearchResult, b: SearchResult): boolean {
   if (a.category !== b.category) return false;
   // Anime films/series are often filed as movie/tv by generic providers; the caller
   // dedupes per category only, which is the conservative choice.
-  if (normalizeTitle(a.title) !== normalizeTitle(b.title)) return false;
+  // Same work if any title variant matches (e.g. Wikidata's Hungarian label vs Open Library's English title).
+  const keys = titleKeys(a);
+  if (![...titleKeys(b)].some((k) => keys.has(k)) && normalizeTitle(a.title) !== normalizeTitle(b.title)) return false;
   if (a.year && b.year) return Math.abs(a.year - b.year) <= 1;
   return true;
 }
@@ -36,6 +39,7 @@ function better(a: SearchResult, b: SearchResult): SearchResult {
     creator: winner.creator ?? loser.creator,
     coverUrl: winner.coverUrl ?? loser.coverUrl,
     altTitle: winner.altTitle ?? loser.altTitle,
+    titles: mergeTitles(winner.titles, loser.titles),
     score: Math.max(winner.score ?? 0, loser.score ?? 0),
   };
 }

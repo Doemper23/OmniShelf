@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Cover } from '@/components/Cover';
 import { Plank } from '@/components/Plank';
+import { displayTitle, TITLE_LANGUAGES } from '@/lib/languages';
+import { useTitleLanguage } from '@/store/settings';
 import { TOP_LIST_SIZE, useShelf } from '@/store/shelf';
 import { colors, fonts, space } from '@/theme';
 import { CATEGORY_META } from '@/types';
@@ -24,6 +26,7 @@ export default function ItemScreen() {
   const topList = useShelf((s) => (item ? s.topLists[item.category] : undefined));
   const { setStatus, setRating, setNote, remove, addToTop, removeFromTop } = useShelf.getState();
   const [note, setNoteDraft] = useState(item?.note ?? '');
+  const lang = useTitleLanguage();
 
   if (!item) {
     return (
@@ -34,6 +37,8 @@ export default function ItemScreen() {
   }
 
   const meta = CATEGORY_META[item.category];
+  const title = displayTitle(item, lang);
+  const variants = TITLE_LANGUAGES.filter((l) => item.titles?.[l.code] && item.titles[l.code] !== title);
   const done = item.status === 'done';
   const rank = topList?.indexOf(item.id) ?? -1;
   const topFull = (topList?.length ?? 0) >= TOP_LIST_SIZE;
@@ -42,15 +47,26 @@ export default function ItemScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: meta.label }} />
       <View style={styles.hero}>
-        <Cover category={item.category} title={item.title} coverUrl={item.coverUrl} height={220} />
+        <Cover category={item.category} title={title} coverUrl={item.coverUrl} height={220} />
       </View>
       <Plank />
 
       <Text style={[styles.badge, { color: meta.color }]}>
         {meta.icon} {meta.label.toUpperCase()}
       </Text>
-      <Text style={styles.title}>{item.title}</Text>
-      {item.altTitle ? <Text style={styles.alt}>{item.altTitle}</Text> : null}
+      <Text style={styles.title}>{title}</Text>
+      {variants.length ? (
+        <View style={styles.variants}>
+          {variants.map((l) => (
+            <Text key={l.code} style={styles.alt}>
+              <Text style={styles.langCode}>{l.code.toUpperCase()} </Text>
+              {item.titles![l.code]}
+            </Text>
+          ))}
+        </View>
+      ) : item.altTitle && item.altTitle !== title ? (
+        <Text style={styles.alt}>{item.altTitle}</Text>
+      ) : null}
       <Text style={styles.muted}>{[item.year, item.creator].filter(Boolean).join(' · ')}</Text>
 
       <View style={styles.section}>
@@ -121,7 +137,7 @@ export default function ItemScreen() {
       <Pressable
         style={styles.remove}
         onPress={() =>
-          confirm(`Remove “${item.title}” from your shelf?`, () => {
+          confirm(`Remove “${title}” from your shelf?`, () => {
             remove(item.id);
             router.back();
           })
@@ -140,6 +156,8 @@ const styles = StyleSheet.create({
   badge: { fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: space(4) },
   title: { color: colors.paper, fontFamily: fonts.serif, fontSize: 26, fontWeight: '700', marginTop: space(1) },
   alt: { color: colors.paperDim, fontStyle: 'italic', marginTop: 2 },
+  variants: { marginTop: space(1) },
+  langCode: { color: colors.muted, fontStyle: 'normal', fontSize: 11, fontWeight: '700' },
   muted: { color: colors.muted, marginTop: space(1) },
   section: { marginTop: space(6), gap: space(2) },
   sectionTitle: { color: colors.paperDim, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
