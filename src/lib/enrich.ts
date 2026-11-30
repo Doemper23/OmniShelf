@@ -8,7 +8,8 @@ import { searchScreen } from './search/providers/screen';
 import { fetchTitleVariants } from './search/providers/wikidata';
 import { titleSimilarity } from './text';
 
-/** Retry items at most once a week. */
+/** Items still missing a cover are retried hourly (a catalogue may have been down or unconfigured); others weekly. */
+const RETRY_NO_COVER_MS = 3600 * 1000;
 const RETRY_AFTER_MS = 7 * 24 * 3600 * 1000;
 /** Pause between items to stay polite with free APIs. */
 const DELAY_MS = 350;
@@ -23,7 +24,7 @@ const COVER_PROVIDERS: Partial<Record<Category, ProviderFn>> = {
 };
 
 export function needsEnrichment(item: ShelfItem, now = Date.now()): boolean {
-  if (item.enrichedAt && now - item.enrichedAt < RETRY_AFTER_MS) return false;
+  if (item.enrichedAt && now - item.enrichedAt < (item.coverUrl ? RETRY_AFTER_MS : RETRY_NO_COVER_MS)) return false;
   return !item.coverUrl || !item.titles;
 }
 
