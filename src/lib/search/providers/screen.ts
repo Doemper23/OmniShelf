@@ -1,6 +1,6 @@
 import { SearchResult } from '@/types';
 import { fetchJson, q, yearOf } from '../http';
-import { proxyAvailable, proxySearch } from './proxy';
+import { proxyEnabled, proxySearch } from './proxy';
 
 const stripHtml = (s?: string | null) => (s ? s.replace(/<[^>]+>/g, '').trim() : undefined);
 
@@ -87,7 +87,7 @@ export async function searchItunesMovies(query: string, signal?: AbortSignal): P
  * localized titles); otherwise TVmaze + iTunes. If the proxy fails, fall back too.
  */
 export async function searchScreen(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-  if (proxyAvailable) {
+  if (proxyEnabled('tmdb')) {
     try {
       const r = await proxySearch('tmdb', query, signal);
       if (r.length) return r;

@@ -1,5 +1,5 @@
 import { SearchResult } from '@/types';
-import { proxyAvailable, proxySearch } from './proxy';
+import { proxyEnabled, proxySearch } from './proxy';
 
 /**
  * Video games come from IGDB, which needs a Twitch client secret and therefore only
@@ -7,6 +7,6 @@ import { proxyAvailable, proxySearch } from './proxy';
  * Wikidata resolver (class "video game"), just without covers.
  */
 export async function searchGames(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-  if (!proxyAvailable) return [];
+  if (!proxyEnabled('igdb')) return [];
   return proxySearch('igdb', query, signal);
 }

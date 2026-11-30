@@ -11,14 +11,28 @@ export type ProxyProvider = 'tmdb' | 'igdb';
 
 export const proxyAvailable = hasBackend;
 
+/** After a server-side failure (e.g. the provider's key is not configured), skip that provider for a while. */
+const BACKOFF_MS = 5 * 60_000;
+const disabledUntil: Partial<Record<ProxyProvider, number>> = {};
+export const proxyEnabled = (p: ProxyProvider) => hasBackend && (disabledUntil[p] ?? 0) < Date.now();
+
+async function guarded<T>(provider: ProxyProvider, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (!signal?.aborted) disabledUntil[provider] = Date.now() + BACKOFF_MS;
+    throw e;
+  }
+}
+
 export async function proxySearch(provider: ProxyProvider, query: string, signal?: AbortSignal): Promise<SearchResult[]> {
-  if (!hasBackend) return [];
-  const res = await callFunction<{ results: SearchResult[] }>('media-proxy', { op: 'search', provider, query }, signal);
+  if (!proxyEnabled(provider)) return [];
+  const res = await guarded(provider, () => callFunction<{ results: SearchResult[] }>('media-proxy', { op: 'search', provider, query }, signal), signal);
   return res.results ?? [];
 }
 
 export async function proxyDetails(provider: ProxyProvider, externalId: string, signal?: AbortSignal): Promise<MediaDetails | undefined> {
-  if (!hasBackend) return undefined;
-  const res = await callFunction<{ details?: MediaDetails }>('media-proxy', { op: 'details', provider, id: externalId }, signal);
+  if (!proxyEnabled(provider)) return undefined;
+  const res = await guarded(provider, () => callFunction<{ details?: MediaDetails }>('media-proxy', { op: 'details', provider, id: externalId }, signal), signal);
   return res.details;
 }
