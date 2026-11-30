@@ -43,3 +43,5 @@ yarn-error.*
 # preview builds
 dist-preview/
 preview/
+omnishelf-web.zip
+pages-worker/

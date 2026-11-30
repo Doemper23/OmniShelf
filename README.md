@@ -56,6 +56,20 @@ npx expo lint
 
 Native modules (Apple Sign-In and others) need a development build: `npx eas-cli@latest build --profile development`.
 
+## Web deployment (Cloudflare Pages)
+
+Live at **https://omnishelf.pages.dev** (project `omnishelf`).
+
+```bash
+npm run build:cloudflare   # web export + single-file Pages worker (pages-worker/_worker.js)
+```
+
+The deployment is created with one API call (`POST /accounts/<id>/pages/projects/omnishelf/deployments`, with
+`manifest={}` and the `_worker.js` file). The worker serves every file from memory and falls back to `index.html`
+for client-side routes. This "advanced mode" avoids the separate asset-upload step. That step needs a
+short-lived upload token, which proxies that inject API credentials break. On a normal machine,
+`npx wrangler pages deploy dist --project-name omnishelf` works as well.
+
 ## Backend setup (Supabase)
 
 1. Create a project (EU region recommended for GDPR), then link it: `npx supabase link --project-ref <ref>`.

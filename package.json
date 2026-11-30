@@ -50,7 +50,8 @@
     "test": "vitest run",
     "export:web": "expo export --platform web",
     "lint": "expo lint",
-    "build:preview": "EXPO_PUBLIC_DEMO=1 OMNISHELF_SINGLE_BUNDLE=1 expo export --platform web --output-dir dist-preview && node scripts/build-preview.mjs dist-preview preview/omnishelf-preview.html"
+    "build:preview": "EXPO_PUBLIC_DEMO=1 OMNISHELF_SINGLE_BUNDLE=1 expo export --platform web --output-dir dist-preview && node scripts/build-preview.mjs dist-preview preview/omnishelf-preview.html",
+    "build:cloudflare": "expo export --platform web && node scripts/build-pages-worker.mjs dist pages-worker/_worker.js"
   },
   "private": true
 }
