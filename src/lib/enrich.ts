@@ -4,12 +4,13 @@ import { Category, SearchResult, ShelfItem } from '@/types';
 import { ProviderFn } from './search';
 import { searchAniList } from './search/providers/anilist';
 import { searchOpenLibrary } from './search/providers/books';
+import { searchGames } from './search/providers/games';
 import { searchScreen } from './search/providers/screen';
 import { fetchTitleVariants } from './search/providers/wikidata';
 import { titleSimilarity } from './text';
 
-/** Items still missing a cover are retried hourly (a catalogue may have been down or unconfigured); others weekly. */
-const RETRY_NO_COVER_MS = 3600 * 1000;
+/** Items still missing a cover are retried after 10 minutes (a catalogue may have been down or unconfigured); others weekly. */
+const RETRY_NO_COVER_MS = 10 * 60 * 1000;
 const RETRY_AFTER_MS = 7 * 24 * 3600 * 1000;
 /** Pause between items to stay polite with free APIs. */
 const DELAY_MS = 350;
@@ -20,6 +21,7 @@ const COVER_PROVIDERS: Partial<Record<Category, ProviderFn>> = {
   book: searchOpenLibrary,
   comic: searchAniList,
   anime: searchAniList,
+  game: searchGames,
   // Albums: MusicBrainz is rate-limited to 1 req/s; albums are rarely imported, skipped for now.
 };
 
