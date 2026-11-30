@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { findDuplicate } from '@/lib/dedupe';
 import { uuid } from '@/lib/id';
 import { mergeTitles } from '@/lib/languages';
-import { CATEGORY_META, Category, Collection, MediaDetails, Progress, SearchResult, ShelfItem, Status } from '@/types';
+import { CATEGORY_META, Category, Collection, MediaDetails, PhysicalFormat, Progress, SearchResult, ShelfItem, Status } from '@/types';
 
 export const TOP_LIST_SIZE = 10;
 
@@ -26,6 +26,8 @@ export interface ShelfState {
   setRating: (id: string, rating: number | undefined) => void;
   setNote: (id: string, note: string) => void;
   setTags: (id: string, tags: string[]) => void;
+  /** Physical copy: owned flag and format. */
+  setOwned: (id: string, owned: boolean, format?: PhysicalFormat) => void;
   setDetails: (id: string, details: MediaDetails) => void;
   remove: (id: string) => void;
   /** Patch fields that come from enrichment (cover, title variants). */
@@ -157,6 +159,8 @@ export const reducers = {
         note: dup.note || inc.note,
         tags: dup.tags || inc.tags ? Array.from(new Set([...(dup.tags ?? []), ...(inc.tags ?? [])])) : undefined,
         coverUrl: dup.coverUrl ?? inc.coverUrl,
+        owned: dup.owned || inc.owned || undefined,
+        format: dup.format ?? inc.format,
         creator: dup.creator ?? inc.creator,
         year: dup.year ?? inc.year,
         details: dup.details ?? inc.details,
@@ -284,6 +288,10 @@ export const useShelf = create<ShelfState>()(
             tags: Array.from(new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean))),
             updatedAt: Date.now(),
           })),
+        ),
+      setOwned: (id, owned, format) =>
+        set((s) =>
+          patchItem(s, id, (i) => ({ ...i, owned: owned || undefined, format: format ?? i.format, updatedAt: Date.now() })),
         ),
       setDetails: (id, details) =>
         set((s) =>

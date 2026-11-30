@@ -2,6 +2,7 @@ import { CATEGORIES, Category, ShelfItem, STATUSES, Status } from '@/types';
 
 export interface Stats {
   byStatus: Record<Status, number>;
+  owned: number;
   completedThisYear: number;
   averageRating?: number;
   byCategory: { category: Category; completed: number; queued: number; inProgress: number }[];
@@ -35,6 +36,7 @@ export function computeStats(items: ShelfItem[], now = new Date()): Stats {
 
   return {
     byStatus,
+    owned: items.filter((i) => i.owned).length,
     completedThisYear: completed.filter((i) => i.finishedAt && new Date(i.finishedAt).getFullYear() === now.getFullYear()).length,
     averageRating: rated.length ? rated.reduce((s, i) => s + (i.rating ?? 0), 0) / rated.length : undefined,
     byCategory: CATEGORIES.map((category) => {

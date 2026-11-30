@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import type { IncomingCollection, IncomingItem } from '@/store/shelf';
-import { CATEGORIES, CATEGORY_META, Category, STATUSES, Status } from '@/types';
+import { CATEGORIES, CATEGORY_META, Category, PHYSICAL_FORMATS, PhysicalFormat, STATUSES, Status } from '@/types';
 import { parseCsvObjects } from './csv';
 import { BACKUP_APP_ID } from './exporters';
 
@@ -104,6 +104,8 @@ export function parseGoodreadsCsv(text: string): ParsedImport {
     const isbn = cleanIsbn(r.ISBN13) ?? cleanIsbn(r.ISBN);
     const added = toTime(r['Date Added']) ?? Date.now();
     const rating = parseInt(r['My Rating'] ?? '0', 10);
+    const owned = parseInt(r['Owned Copies'] ?? '0', 10) > 0;
+    const binding = (r.Binding ?? '').toLowerCase();
     // Series in Goodreads titles look like "The Fellowship of the Ring (The Lord of the Rings, #1)".
     const title = r.Title.replace(/\s*\([^)]*#\d+(\.\d+)?\)\s*$/, '');
     items.push({
@@ -120,6 +122,8 @@ export function parseGoodreadsCsv(text: string): ParsedImport {
         publisher: r.Publisher || undefined,
       },
       status,
+      owned: owned || undefined,
+      format: owned ? (binding.includes('hardcover') ? 'hardcover' : binding.includes('paperback') ? 'paperback' : undefined) : undefined,
       addedAt: added,
       startedAt: status === 'in_progress' ? added : undefined,
       finishedAt: status === 'completed' ? toTime(r['Date Read']) ?? added : undefined,
@@ -186,6 +190,8 @@ export function parseOmniShelfCsv(text: string): ParsedImport {
           ? { current: parseInt(r.progress, 10) || 0, total: parseInt(r.progress_total, 10) || undefined, unit: CATEGORY_META[category].progressUnit! }
           : undefined,
       tags: r.tags ? r.tags.split(';').map((x) => x.trim()).filter(Boolean) : undefined,
+      owned: r.owned === 'yes' || r.owned === 'true' || undefined,
+      format: r.owned && r.format && (PHYSICAL_FORMATS[category] as readonly string[]).includes(r.format) ? (r.format as PhysicalFormat) : undefined,
       addedAt: toTime(r.added_at) ?? Date.now(),
       startedAt: toTime(r.started_at),
       finishedAt: toTime(r.finished_at),

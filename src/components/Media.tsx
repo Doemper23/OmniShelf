@@ -94,6 +94,7 @@ export function MediaRow({ item, prefix, right, onPress }: { item: ShelfItem; pr
             {[categoryLabel(item.category), item.year].filter(Boolean).join(' · ')}
             {item.rating ? `  ★ ${item.rating}` : ''}
           </Text>
+          {item.owned ? <Ionicons name="cube-outline" size={13} color={p.textFaint} accessibilityLabel={t('library.owned')} /> : null}
         </View>
         {ratio != null ? <ProgressBar value={ratio} height={3} /> : null}
       </View>

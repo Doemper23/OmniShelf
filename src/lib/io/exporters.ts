@@ -27,7 +27,7 @@ const iso = (t?: number) => (t ? new Date(t).toISOString().slice(0, 10) : '');
 export function buildCsv(items: ShelfItem[]): string {
   const langCols = TITLE_LANGUAGE_CODES.filter((l) => items.some((i) => i.titles?.[l])).map((l) => `title_${l}`);
   const headers = [
-    'category', 'status', 'title', ...langCols, 'year', 'creator', 'rating', 'progress', 'progress_total', 'tags',
+    'category', 'status', 'title', ...langCols, 'year', 'creator', 'rating', 'progress', 'progress_total', 'tags', 'owned', 'format',
     'added_at', 'started_at', 'finished_at', 'note', 'source', 'cover_url',
   ];
   const rows = [...items]
@@ -43,6 +43,8 @@ export function buildCsv(items: ShelfItem[]): string {
       progress: i.progress?.current ?? '',
       progress_total: i.progress?.total ?? '',
       tags: (i.tags ?? []).join(';'),
+      owned: i.owned ? 'yes' : '',
+      format: i.owned ? i.format ?? '' : '',
       added_at: iso(i.addedAt),
       started_at: iso(i.startedAt),
       finished_at: iso(i.finishedAt),

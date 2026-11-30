@@ -5,11 +5,25 @@
  * SVG artwork, clearly not real posters.
  */
 import type { IncomingCollection, IncomingItem } from '@/store/shelf';
-import { Category, MediaDetails, SearchResult, Status } from '@/types';
+import { Category, MediaDetails, PhysicalFormat, SearchResult, Status } from '@/types';
 import type { SearchDeps } from './search';
 import { titleSimilarity } from './text';
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+
+/** Bump when the sample library changes, so existing previews merge in the new seed. */
+const DEMO_SEED_VERSION = '2';
+const SEED_KEY = 'omnishelf-demo-seed';
+
+export function demoSeedNeeded(libraryEmpty: boolean): boolean {
+  try {
+    const seen = globalThis.localStorage?.getItem(SEED_KEY);
+    globalThis.localStorage?.setItem(SEED_KEY, DEMO_SEED_VERSION);
+    return libraryEmpty || seen !== DEMO_SEED_VERSION;
+  } catch {
+    return libraryEmpty;
+  }
+}
 
 type Entry = [slug: string, category: Category, title: string, year: number, creator: string, extra?: { titles?: Record<string, string>; details?: MediaDetails }];
 
@@ -120,22 +134,34 @@ export const demoDeps: SearchDeps = {
 };
 
 const DAY = 86_400_000;
-type Seed = [slug: string, status: Status, opts?: { daysAgo?: number; rating?: number; tags?: string[]; progress?: number; total?: number }];
+type Seed = [slug: string, status: Status, opts?: { daysAgo?: number; rating?: number; tags?: string[]; progress?: number; total?: number; own?: PhysicalFormat }];
 const SEED: Seed[] = [
-  ['dune-part-two', 'completed', { daysAgo: 12, rating: 5, tags: ['sci-fi'] }],
-  ['east-of-eden-book', 'in_progress', { daysAgo: 6, progress: 212, total: 601, tags: ['classics'] }],
+  ['dune-part-two', 'completed', { daysAgo: 12, rating: 5, tags: ['sci-fi'], own: 'uhd' }],
+  ['east-of-eden-book', 'in_progress', { daysAgo: 6, progress: 212, total: 601, tags: ['classics'], own: 'hardcover' }],
   ['severance', 'in_progress', { daysAgo: 3, progress: 4, total: 19 }],
-  ['frieren', 'in_progress', { daysAgo: 2, progress: 9, total: 28 }],
-  ['outer-wilds', 'queue', { tags: ['sci-fi'] }],
-  ['kind-of-blue', 'queue', {}],
-  ['pachinko', 'queue', {}],
-  ['perfect-days', 'queue', { tags: ['japan'] }],
-  ['maus', 'completed', { daysAgo: 70, rating: 5 }],
-  ['hades', 'completed', { daysAgo: 130, rating: 4 }],
-  ['blonde', 'completed', { daysAgo: 40, rating: 5 }],
-  ['cowboy-bebop', 'dropped', { rating: 3 }],
-  ['saga', 'queue', { tags: ['sci-fi'] }],
+  ['frieren', 'in_progress', { daysAgo: 2, progress: 9, total: 28, own: 'bluray' }],
+  ['outer-wilds', 'queue', { tags: ['sci-fi'], own: 'disc' }],
+  ['kind-of-blue', 'queue', { own: 'vinyl' }],
+  ['pachinko', 'queue', { own: 'paperback' }],
+  ['perfect-days', 'queue', { tags: ['japan'], own: 'bluray' }],
+  ['maus', 'completed', { daysAgo: 70, rating: 5, own: 'tpb' }],
+  ['hades', 'completed', { daysAgo: 130, rating: 4, own: 'cartridge' }],
+  ['blonde', 'completed', { daysAgo: 40, rating: 5, own: 'vinyl' }],
+  ['cowboy-bebop', 'dropped', { rating: 3, own: 'dvd' }],
+  ['saga', 'queue', { tags: ['sci-fi'], own: 'tpb' }],
   ['shogun', 'queue', { tags: ['japan'] }],
+  ['dune-book', 'completed', { daysAgo: 300, rating: 5, tags: ['sci-fi'], own: 'paperback' }],
+  ['fellowship', 'completed', { daysAgo: 400, rating: 5, own: 'hardcover' }],
+  ['klara', 'completed', { daysAgo: 200, rating: 4, own: 'paperback' }],
+  ['hail-mary', 'queue', { tags: ['sci-fi'], own: 'hardcover' }],
+  ['abbey-road', 'completed', { daysAgo: 500, rating: 5, own: 'vinyl' }],
+  ['in-rainbows', 'completed', { daysAgo: 160, rating: 5, own: 'cd' }],
+  ['watchmen', 'completed', { daysAgo: 260, rating: 4, own: 'tpb' }],
+  ['persepolis', 'queue', { own: 'tpb' }],
+  ['elden-ring', 'dropped', { rating: 4, own: 'disc' }],
+  ['disco-elysium', 'completed', { daysAgo: 90, rating: 5, own: 'disc' }],
+  ['blade-runner-2049', 'completed', { daysAgo: 220, rating: 5, tags: ['sci-fi'], own: 'uhd' }],
+  ['spirited-away', 'completed', { daysAgo: 600, rating: 5, own: 'bluray' }],
 ];
 
 export function demoSeed(now = Date.now()): { items: IncomingItem[]; collections: IncomingCollection[] } {
@@ -161,6 +187,8 @@ export function demoSeed(now = Date.now()): { items: IncomingItem[]; collections
       finishedAt: status === 'completed' ? at : undefined,
       rating: o.rating,
       tags: o.tags,
+      owned: o.own ? true : undefined,
+      format: o.own,
       progress: unit ? { unit, current: o.progress ?? 0, total: o.total } : undefined,
     };
   });

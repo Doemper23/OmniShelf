@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Artwork } from '@/components/Artwork';
 import { CategoryDot } from '@/components/Media';
 import { Button, Chip, Icon, Input, ProgressBar, Segmented, Stars } from '@/components/ui';
@@ -12,6 +12,7 @@ import { confirmAction } from '@/lib/confirm';
 import { fetchDetails, formatDuration } from '@/lib/details';
 import { displayTitle, TITLE_LANGUAGES } from '@/lib/languages';
 import { limitFor } from '@/lib/monetization';
+import { formatOf, formatsFor } from '@/lib/physical';
 import { useTitleLanguage } from '@/store/settings';
 import { allTags, topListId, TOP_LIST_SIZE, useShelf } from '@/store/shelf';
 import { radius, space, type, useTheme, webOnly } from '@/theme';
@@ -108,6 +109,7 @@ export default function ItemScreen() {
         <Stars value={item.rating} onChange={(v) => store.setRating(item.id, v)} />
       </Block>
 
+      <PhysicalEditor item={item} />
       <TagsEditor item={item} />
       <ListsEditor item={item} />
 
@@ -200,6 +202,29 @@ function StepBtn({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => voi
     <Pressable onPress={onPress} accessibilityLabel={icon === 'add' ? 'Increase' : 'Decrease'} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
       <Icon name={icon} size={20} />
     </Pressable>
+  );
+}
+
+function PhysicalEditor({ item }: { item: ShelfItem }) {
+  const p = useTheme();
+  const setOwned = useShelf((s) => s.setOwned);
+  const current = formatOf(item);
+  return (
+    <Block title={t('item.physical')}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+        <Icon name="cube-outline" size={20} color={item.owned ? p.accent : p.textMuted} />
+        <Text style={{ ...type.body, color: p.text, flex: 1 }}>{t('item.ownIt')}</Text>
+        <Switch value={!!item.owned} onValueChange={(v) => setOwned(item.id, v)} trackColor={{ true: p.accent, false: p.border }} />
+      </View>
+      {item.owned ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {formatsFor(item.category).map((f) => (
+            <Chip key={f} label={t(`format.${f}` as TKey)} active={current === f} onPress={() => setOwned(item.id, true, f)} />
+          ))}
+          <Chip icon="library-outline" label={t('tabs.shelf')} onPress={() => router.push('/shelf')} />
+        </View>
+      ) : null}
+    </Block>
   );
 }
 

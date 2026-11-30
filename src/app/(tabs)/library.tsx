@@ -23,6 +23,7 @@ export default function LibraryScreen() {
   const [category, setCategory] = useState<Category | null>(params.category ?? null);
   const [status, setStatus] = useState<Status | null>(params.status ?? null);
   const [tag, setTag] = useState<string | null>(null);
+  const [ownedOnly, setOwnedOnly] = useState(false);
   const [sort, setSort] = useState<Sort>('recent');
   const { width } = useWindowDimensions();
 
@@ -38,7 +39,7 @@ export default function LibraryScreen() {
   const tags = useMemo(() => allTags(items), [items]);
   const list = useMemo(() => {
     const filtered = Object.values(items).filter(
-      (i) => (!category || i.category === category) && (!status || i.status === status) && (!tag || i.tags?.includes(tag)),
+      (i) => (!category || i.category === category) && (!status || i.status === status) && (!tag || i.tags?.includes(tag)) && (!ownedOnly || i.owned),
     );
     const cmp: Record<Sort, (a: ShelfItem, b: ShelfItem) => number> = {
       recent: (a, b) => b.addedAt - a.addedAt,
@@ -48,7 +49,7 @@ export default function LibraryScreen() {
       year: (a, b) => (b.year ?? 0) - (a.year ?? 0),
     };
     return filtered.sort(cmp[sort]);
-  }, [items, category, status, tag, sort, lang]);
+  }, [items, category, status, tag, ownedOnly, sort, lang]);
 
   const contentW = Math.min(width, 900);
   const columns = Math.max(3, Math.floor((contentW - space(8) + space(3)) / (112 + space(3))));
@@ -63,6 +64,13 @@ export default function LibraryScreen() {
         ))}
       </ChipRow>
       <ChipRow>
+        <Chip
+          icon="cube-outline"
+          label={t('library.owned')}
+          active={ownedOnly}
+          count={Object.values(items).filter((i) => i.owned && (!category || i.category === category)).length}
+          onPress={() => setOwnedOnly(!ownedOnly)}
+        />
         {STATUSES.map((s) => (
           <Chip
             key={s}

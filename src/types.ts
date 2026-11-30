@@ -13,6 +13,18 @@ export type Status = (typeof STATUSES)[number];
 
 export type ProgressUnit = 'episode' | 'page' | 'issue' | 'chapter' | 'percent';
 
+/** Physical formats someone can own, per category (drives the generated shelf). */
+export const PHYSICAL_FORMATS = {
+  book: ['hardcover', 'paperback'],
+  comic: ['issue', 'tpb', 'hardcover'],
+  movie: ['bluray', 'uhd', 'dvd'],
+  tv: ['bluray', 'uhd', 'dvd'],
+  anime: ['bluray', 'dvd'],
+  game: ['disc', 'cartridge'],
+  album: ['vinyl', 'cd', 'cassette'],
+} as const satisfies Record<string, readonly string[]>;
+export type PhysicalFormat = (typeof PHYSICAL_FORMATS)[keyof typeof PHYSICAL_FORMATS][number];
+
 export interface CategoryMeta {
   /** Ionicons glyph name. */
   icon: string;
@@ -119,6 +131,11 @@ export interface ShelfItem {
   finishedAt?: number;
   /** Last local modification; drives sync conflict resolution (last writer wins). */
   updatedAt: number;
+
+  /** The user owns a physical copy. */
+  owned?: boolean;
+  /** Physical format of the owned copy (defaults per category). */
+  format?: PhysicalFormat;
 
   /** Where the item came from when imported, e.g. "letterboxd". */
   importedFrom?: string;

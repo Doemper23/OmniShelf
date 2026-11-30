@@ -29,6 +29,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), headerShown: false, tabBarIcon: icon('home-outline', 'home') }} />
       <Tabs.Screen name="library" options={{ title: t('tabs.library'), tabBarIcon: icon('albums-outline', 'albums') }} />
+      <Tabs.Screen name="shelf" options={{ title: t('tabs.shelf'), tabBarIcon: icon('library-outline', 'library') }} />
       <Tabs.Screen name="lists" options={{ title: t('tabs.lists'), tabBarIcon: icon('list-outline', 'list') }} />
       <Tabs.Screen name="stats" options={{ title: t('tabs.stats'), tabBarIcon: icon('stats-chart-outline', 'stats-chart') }} />
       <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: icon('person-circle-outline', 'person-circle') }} />

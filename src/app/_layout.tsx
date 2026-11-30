@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initLocale, t } from '@/i18n';
 import { track } from '@/lib/analytics';
-import { DEMO, demoSeed } from '@/lib/demo';
+import { DEMO, demoSeed, demoSeedNeeded } from '@/lib/demo';
 import { runEnrichment } from '@/lib/enrich';
 import { refreshEntitlements } from '@/lib/monetization';
 import { startSync } from '@/lib/sync';
@@ -25,7 +25,7 @@ export default function RootLayout() {
     // (demo builds have no network: they seed a sample library instead).
     const onHydrated = () => {
       if (!DEMO) return void runEnrichment();
-      if (Object.keys(useShelf.getState().items).length === 0) {
+      if (demoSeedNeeded(Object.keys(useShelf.getState().items).length === 0)) {
         const seed = demoSeed();
         useShelf.getState().importItems(seed.items, seed.collections);
       }

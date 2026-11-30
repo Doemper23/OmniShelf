@@ -32,6 +32,7 @@ export default function StatsScreen() {
         <Tile value={stats.completedThisYear} label={t('stats.thisYear', { year: new Date().getFullYear() })} />
         <Tile value={stats.averageRating ? `${stats.averageRating.toFixed(1)}★` : '—'} label={t('stats.avgRating')} />
         <Tile value={stats.byStatus.dropped} label={t('stats.dropped')} color={p.status.dropped} />
+        <Tile value={stats.owned} label={t('stats.owned')} />
       </View>
 
       <Text style={{ ...type.heading, color: p.text, marginTop: space(7), marginBottom: space(3) }}>{t('stats.byCategory')}</Text>

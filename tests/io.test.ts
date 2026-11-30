@@ -46,8 +46,8 @@ describe('Letterboxd import', () => {
 });
 
 const GOODREADS =
-  'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review\n' +
-  '4406,East of Eden,John Steinbeck,"Steinbeck, John",,"=""0142004235""","=""9780142004234""",5,4.4,Penguin,Paperback,601,2002,1952,2023/05/01,2023/01/10,,,read,\n' +
+  'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Owned Copies\n' +
+  '4406,East of Eden,John Steinbeck,"Steinbeck, John",,"=""0142004235""","=""9780142004234""",5,4.4,Penguin,Paperback,601,2002,1952,2023/05/01,2023/01/10,,,read,,1\n' +
   '34,"The Fellowship of the Ring (The Lord of the Rings, #1)",J.R.R. Tolkien,"Tolkien, J.R.R.",,"=""""","=""""",0,4.4,HMH,Paperback,398,2003,1954,,2024/03/02,,,to-read,\n' +
   '99,Some Book,Someone,"Someone",,,,0,4,X,Y,320,2020,2020,,2024/03/02,"favourites, to-read",,currently-reading,\n' +
   '100,Meh Book,Other,"Other",,,,0,3,X,Y,1,2020,2020,,2024/03/02,,,dnf,\n' +
@@ -61,6 +61,8 @@ describe('Goodreads import', () => {
     const eden = out.items[0];
     expect(eden).toMatchObject({ title: 'East of Eden', status: 'completed', rating: 5, year: 1952, creator: 'John Steinbeck' });
     expect(eden.details).toMatchObject({ pages: 601, isbn: '9780142004234', publisher: 'Penguin' });
+    expect(eden).toMatchObject({ owned: true, format: 'paperback' });
+    expect(out.items[1].owned).toBeUndefined();
     expect(eden.coverUrl).toContain('/isbn/9780142004234-');
     const lotr = out.items[1];
     expect(lotr).toMatchObject({ title: 'The Fellowship of the Ring', status: 'queue', rating: undefined, coverUrl: undefined });
@@ -75,6 +77,7 @@ describe('OmniShelf backup', () => {
     id: 'a1', sourceKey: 'openlibrary:/works/OL1W', category: 'book', title: 'East of Eden',
     titles: { en: 'East of Eden', hu: 'Édentől keletre' }, year: 1952, status: 'in_progress', addedAt: 1, startedAt: 2, updatedAt: 3,
     progress: { current: 120, total: 601, unit: 'page' }, rating: 4, note: 'loved it, "really"', tags: ['classics', 'usa'],
+    owned: true, format: 'hardcover',
   };
   const list: Collection = { id: 'l1', kind: 'list', name: 'California', itemIds: ['a1'], createdAt: 1, updatedAt: 1 };
 
@@ -97,6 +100,7 @@ describe('OmniShelf backup', () => {
     expect(out.items[0]).toMatchObject({
       title: 'East of Eden', titles: { en: 'East of Eden', hu: 'Édentől keletre' }, status: 'in_progress', rating: 4,
       note: 'loved it, "really"', progress: { current: 120, total: 601, unit: 'page' }, tags: ['classics', 'usa'],
+      owned: true, format: 'hardcover',
     });
   });
 
