@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -64,8 +65,9 @@ export default function ItemScreen() {
         {item.coverUrl ? (
           <Image source={{ uri: item.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={40} />
         ) : null}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: p.bg, opacity: item.coverUrl ? 0.55 : 1 }]} />
-        <View style={{ marginBottom: space(4), shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: p.bg, opacity: item.coverUrl ? (p.scheme === 'light' ? 0.35 : 0.55) : 1 }]} />
+        <LinearGradient colors={[p.bg + '00', p.bg]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 }} />
+        <View style={{ marginBottom: space(4), shadowColor: '#000', shadowOpacity: p.scheme === 'light' ? 0.18 : 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 10 }}>
           <Artwork category={item.category} title={title} uri={item.coverUrl} width={item.category === 'album' ? 180 : 150} />
         </View>
       </View>

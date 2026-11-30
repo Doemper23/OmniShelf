@@ -12,7 +12,7 @@ import { titleSimilarity } from './text';
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 
 /** Bump when the sample library changes, so existing previews merge in the new seed. */
-const DEMO_SEED_VERSION = '2';
+const DEMO_SEED_VERSION = '3';
 const SEED_KEY = 'omnishelf-demo-seed';
 
 export function demoSeedNeeded(libraryEmpty: boolean): boolean {
@@ -75,32 +75,33 @@ function hash(s: string) {
   return Math.abs(h);
 }
 
-/** Generated cover: a gradient with a simple shape and the title. Obviously artwork, not a real poster. */
+/** Generated cover art: a soft mesh gradient with the title set in a clean sans. Clearly artwork, not a real poster. */
 function cover(slug: string, category: Category, title: string): string {
-  const h = (HUES[category] + (hash(slug) % 40) - 20 + 360) % 360;
+  const h0 = (HUES[category] + (hash(slug) % 50) - 25 + 360) % 360;
+  const h1 = (h0 + 40 + (hash(slug + 'b') % 60)) % 360;
+  const h2 = (h0 + 180 + (hash(slug + 'c') % 40)) % 360;
   const square = category === 'album';
   const w = 300;
   const hgt = square ? 300 : 450;
-  const shape = hash(slug) % 3;
-  const shapeSvg =
-    shape === 0
-      ? `<circle cx="150" cy="${hgt * 0.42}" r="78" fill="none" stroke="white" stroke-opacity=".85" stroke-width="6"/>`
-      : shape === 1
-        ? `<rect x="78" y="${hgt * 0.42 - 72}" width="144" height="144" rx="8" fill="white" fill-opacity=".14" stroke="white" stroke-opacity=".8" stroke-width="5" transform="rotate(12 150 ${hgt * 0.42})"/>`
-        : `<path d="M60 ${hgt * 0.55} L150 ${hgt * 0.22} L240 ${hgt * 0.55} Z" fill="white" fill-opacity=".16" stroke="white" stroke-opacity=".85" stroke-width="5"/>`;
   const words = title.split(' ');
   const lines: string[] = [];
   for (const w2 of words) {
     const last = lines[lines.length - 1];
-    if (last && (last + ' ' + w2).length <= 16) lines[lines.length - 1] = last + ' ' + w2;
+    if (last && (last + ' ' + w2).length <= 14) lines[lines.length - 1] = last + ' ' + w2;
     else lines.push(w2);
   }
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, '&#39;');
-  const text = lines
-    .slice(0, 3)
-    .map((l, i) => `<text x="24" y="${hgt - 30 - (Math.min(lines.length, 3) - 1 - i) * 30}" font-family="Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="white">${esc(l)}</text>`)
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, '&#39;');
+  const shown = lines.slice(0, 3);
+  const text = shown
+    .map((l, i) => `<text x="22" y="${hgt - 26 - (shown.length - 1 - i) * 31}" font-family="Inter,Helvetica,Arial,sans-serif" font-size="28" font-weight="700" letter-spacing="-0.8" fill="white">${esc(l)}</text>`)
     .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hgt}" viewBox="0 0 ${w} ${hgt}"><defs><linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="hsl(${h},62%,52%)"/><stop offset="1" stop-color="hsl(${(h + 30) % 360},55%,16%)"/></linearGradient></defs><rect width="${w}" height="${hgt}" fill="url(#g)"/>${shapeSvg}${text}</svg>`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hgt}" viewBox="0 0 ${w} ${hgt}"><defs>` +
+    `<radialGradient id="a" cx="0.2" cy="0.15" r="0.9"><stop offset="0" stop-color="hsl(${h1},85%,72%)"/><stop offset="1" stop-color="hsl(${h1},85%,72%)" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="b" cx="0.9" cy="0.55" r="0.8"><stop offset="0" stop-color="hsl(${h2},80%,66%)" stop-opacity=".85"/><stop offset="1" stop-color="hsl(${h2},80%,66%)" stop-opacity="0"/></radialGradient>` +
+    `<linearGradient id="d" x1="0" y1="0.55" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>` +
+    `</defs><rect width="${w}" height="${hgt}" fill="hsl(${h0},70%,42%)"/><rect width="${w}" height="${hgt}" fill="url(#a)"/><rect width="${w}" height="${hgt}" fill="url(#b)"/><rect width="${w}" height="${hgt}" fill="url(#d)"/>` +
+    `<text x="22" y="34" font-family="Inter,Helvetica,Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="1.6" fill="white" fill-opacity=".8">${category.toUpperCase()}</text>${text}</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 

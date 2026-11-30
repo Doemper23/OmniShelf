@@ -7,7 +7,7 @@ import { categoryLabel, t, TKey } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
 import { useSettings, useTitleLanguage } from '@/store/settings';
 import { allTags, useShelf } from '@/store/shelf';
-import { radius, space, type, useTheme } from '@/theme';
+import { radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, Category, STATUSES, ShelfItem, Status } from '@/types';
 
 type Sort = 'recent' | 'updated' | 'title' | 'rating' | 'year';
@@ -89,7 +89,7 @@ export default function LibraryScreen() {
           ))}
         </ChipRow>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(4), gap: space(2) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space(5), gap: space(2) }}>
         <Pressable
           onPress={() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length])}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5), flex: 1 }}
@@ -125,8 +125,8 @@ export default function LibraryScreen() {
         keyExtractor={(i) => i.id}
         numColumns={view === 'grid' ? columns : 1}
         ListHeaderComponent={header}
-        columnWrapperStyle={view === 'grid' ? { gap: space(3), paddingHorizontal: space(4) } : undefined}
-        contentContainerStyle={{ paddingBottom: space(10), gap: view === 'grid' ? space(5) : 0 }}
+        columnWrapperStyle={view === 'grid' ? { gap: space(3), paddingHorizontal: space(5) } : undefined}
+        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE, gap: view === 'grid' ? space(5) : 0 }}
         renderItem={({ item }) => (view === 'grid' ? <MediaCard item={item} width={cardW} showStatus /> : <MediaRow item={item} />)}
         ListEmptyComponent={<EmptyState icon="albums-outline" title={t('library.empty')} />}
       />

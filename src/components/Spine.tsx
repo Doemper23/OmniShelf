@@ -1,5 +1,6 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { forwardRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { formatOf, spineStyle } from '@/lib/physical';
 import { ShelfItem } from '@/types';
 
@@ -10,41 +11,41 @@ interface FaceProps {
   height: number;
 }
 
-/** The visual spine, generated from the item: colour, format band, vertical title. */
+const sans = Platform.select({ web: 'Inter, system-ui, sans-serif', default: undefined });
+
+/** The spine, generated from the item: colour, format band, vertical title in a clean sans. */
 export function SpineFace({ item, title, width, height }: FaceProps) {
   const st = spineStyle(item);
   const f = formatOf(item);
-  const band = st.band ? Math.max(12, Math.round(height * 0.1)) : 0;
-  const font = Math.max(7, Math.min(13, Math.round(width * 0.42)));
-  const showText = width >= 8;
-  const textLen = height - band - 10;
-  const isBook = f === 'hardcover' || f === 'paperback' || f === 'tpb';
+  const band = st.band ? Math.max(12, Math.round(height * 0.09)) : 0;
+  const font = Math.max(7, Math.min(12, Math.round(width * 0.4)));
+  const showText = width >= 9;
+  const textLen = height - band - 12;
+  const soft = f === 'paperback' || f === 'issue';
   return (
     <View
       style={{
         width,
         height,
         backgroundColor: st.bg,
-        borderTopLeftRadius: f === 'paperback' || f === 'issue' ? 1 : 2,
-        borderTopRightRadius: f === 'paperback' || f === 'issue' ? 1 : 2,
+        borderRadius: soft ? 2 : 3,
         borderWidth: st.edge ? 0.5 : 0,
         borderColor: st.edge,
         overflow: 'hidden',
       }}
     >
-      {/* Subtle cylindrical shading across the spine. */}
-      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.max(1, width * 0.18), backgroundColor: 'rgba(255,255,255,0.10)' }} />
-      <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: Math.max(1, width * 0.15), backgroundColor: 'rgba(0,0,0,0.18)' }} />
-      {f === 'hardcover' && width >= 10 ? (
-        <>
-          <View style={{ position: 'absolute', left: 2, right: 2, top: height * 0.07, height: 1, backgroundColor: 'rgba(236,201,120,0.7)' }} />
-          <View style={{ position: 'absolute', left: 2, right: 2, bottom: height * 0.07, height: 1, backgroundColor: 'rgba(236,201,120,0.7)' }} />
-        </>
-      ) : null}
+      {/* Rounded-spine shading: a soft highlight left of centre, falloff at the edges. */}
+      <LinearGradient
+        colors={['rgba(0,0,0,0.16)', 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.18)']}
+        locations={[0, 0.28, 0.6, 1]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}
+      />
       {st.band ? (
         <View style={{ height: band, backgroundColor: st.band.color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {width >= 12 ? (
-            <Text numberOfLines={1} style={{ color: st.band.fg, fontSize: 6, fontWeight: '800', letterSpacing: 0.4, width: band + 20, textAlign: 'center', transform: [{ rotate: '90deg' }] }}>
+            <Text numberOfLines={1} style={{ color: st.band.fg, fontSize: 6, fontWeight: '700', letterSpacing: 0.6, width: band + 20, textAlign: 'center', transform: [{ rotate: '90deg' }], fontFamily: sans }}>
               {st.band.text}
             </Text>
           ) : null}
@@ -57,19 +58,19 @@ export function SpineFace({ item, title, width, height }: FaceProps) {
             width: textLen,
             height: width,
             left: (width - textLen) / 2,
-            top: band + 5 + (textLen - width) / 2,
+            top: band + 6 + (textLen - width) / 2,
             transform: [{ rotate: '90deg' }],
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 4,
-            gap: 6,
+            gap: 8,
           }}
         >
-          <Text numberOfLines={1} style={{ flex: 1, color: st.fg, fontSize: font, fontWeight: isBook ? '700' : '600', letterSpacing: 0.2, fontFamily: isBook ? 'Georgia, serif' : undefined }}>
+          <Text numberOfLines={1} style={{ flex: 1, color: st.fg, fontSize: font, fontWeight: '600', letterSpacing: -0.1, fontFamily: sans }}>
             {title}
           </Text>
-          {item.creator && width >= 14 ? (
-            <Text numberOfLines={1} style={{ maxWidth: '38%', color: st.fg, opacity: 0.75, fontSize: Math.max(6, font - 3) }}>
+          {item.creator && width >= 15 ? (
+            <Text numberOfLines={1} style={{ maxWidth: '36%', color: st.fg, opacity: 0.6, fontSize: Math.max(6, font - 3), fontFamily: sans }}>
               {item.creator}
             </Text>
           ) : null}
@@ -80,7 +81,6 @@ export function SpineFace({ item, title, width, height }: FaceProps) {
 }
 
 interface SpineProps extends FaceProps {
-  lifted?: boolean;
   hidden?: boolean;
   onPress: () => void;
 }
@@ -91,16 +91,16 @@ export interface Measurable {
 }
 
 /** Pressable spine on the shelf. The ref is used to measure its on-screen position. */
-export const Spine = forwardRef<Measurable, SpineProps>(function Spine({ lifted, hidden, onPress, ...face }, ref) {
+export const Spine = forwardRef<Measurable, SpineProps>(function Spine({ hidden, onPress, ...face }, ref) {
   return (
     <Pressable
       ref={ref as never}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${face.title}${face.item.creator ? `, ${face.item.creator}` : ''}`}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
         opacity: hidden ? 0 : 1,
-        transform: [{ translateY: lifted || pressed ? -8 : 0 }],
+        transform: [{ translateY: pressed ? -10 : hovered ? -6 : 0 }],
       })}
     >
       <SpineFace {...face} />

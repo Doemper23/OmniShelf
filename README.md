@@ -19,7 +19,7 @@ OmniShelf doesn't try to replace any one review site. It gives you a single libr
 | Title languages | Up to 12 stored title variants per item; you choose the display language. |
 | Accounts & sync | Email + password, Sign in with Apple, Google. Local-first, so the app works fully offline and without an account. Sync is real-time across devices once signed in. |
 | Privacy | Opt-in anonymous analytics, privacy policy link, data export, in-app account deletion, clearing local data. |
-| Design | Modern, minimal UI. Dark by default, with Light and System modes. Mixed cover shapes (2:3 posters, 3:4 games, 1:1 albums) are shown whole in uniform frames over a blurred backdrop. |
+| Design | Light-first, content-first minimal UI: white canvas, hairline separators instead of boxes and shadows, a strong type scale, monochrome primary actions, a floating translucent tab bar, bento-style stats and spring motion. Dark and System modes are opt-in (Profile → Appearance). Mixed cover shapes are shown whole in uniform frames over a blurred backdrop. |
 | i18n | Every UI string lives in `src/i18n/en.ts` and goes through `t()`, with plurals and interpolation. Adding a language means adding one file. |
 
 ## Data sources

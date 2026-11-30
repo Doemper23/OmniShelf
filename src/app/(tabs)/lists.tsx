@@ -8,7 +8,7 @@ import { categoryLabel, t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { limitFor } from '@/lib/monetization';
 import { topListId, TOP_LIST_SIZE, useShelf } from '@/store/shelf';
-import { radius, space, type, useTheme } from '@/theme';
+import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, Collection, ShelfItem } from '@/types';
 
 const openList = (id: string) => router.push({ pathname: '/list/[id]', params: { id } });
@@ -35,9 +35,9 @@ export default function ListsScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
       <Section title={t('lists.custom')} style={{ marginTop: space(2) }}>
-        <View style={{ paddingHorizontal: space(4), gap: space(3) }}>
+        <View style={{ paddingHorizontal: space(5), gap: space(3) }}>
           <View style={{ flexDirection: 'row', gap: space(2), alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <Input value={name} onChangeText={setName} placeholder={t('lists.namePlaceholder')} onSubmitEditing={create} returnKeyType="done" icon="add-circle-outline" />
@@ -53,7 +53,7 @@ export default function ListsScreen() {
       </Section>
 
       <Section title={t('lists.top10')}>
-        <View style={{ paddingHorizontal: space(4), gap: space(2) }}>
+        <View style={{ paddingHorizontal: space(5) }}>
           {CATEGORIES.map((cat) => {
             const list = collections[topListId(cat)];
             const n = list?.itemIds.length ?? 0;
@@ -61,7 +61,7 @@ export default function ListsScreen() {
               <Pressable
                 key={cat}
                 onPress={() => openList(topListId(cat))}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(3.5), borderRadius: radius.md, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.85 : 1 })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(4), borderBottomWidth: hairline, borderBottomColor: p.border, opacity: pressed ? 0.6 : 1 })}
               >
                 <CategoryDot category={cat} size={10} />
                 <Text style={{ ...type.body, fontWeight: '600', color: p.text, flex: 1 }}>{t('lists.top10Title', { category: categoryLabel(cat, true) })}</Text>

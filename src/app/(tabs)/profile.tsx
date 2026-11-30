@@ -9,7 +9,7 @@ import { syncNow, useSync } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
-import { radius, space, type, useTheme } from '@/theme';
+import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 
 export default function ProfileScreen() {
   const p = useTheme();
@@ -21,11 +21,11 @@ export default function ProfileScreen() {
   const theme = useSettings((s) => s.themeMode);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space(4), paddingBottom: space(12), gap: space(4) }}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: space(5), paddingTop: space(2), paddingBottom: TAB_BAR_SPACE, gap: space(4) }}>
       <Card style={{ gap: space(3) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
-          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={user ? 'person' : 'person-outline'} size={24} color={p.accent} />
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={user ? 'person' : 'person-outline'} size={22} color={p.text} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ ...type.heading, color: p.text }} numberOfLines={1}>
@@ -69,14 +69,14 @@ export default function ProfileScreen() {
         <ListRow icon="color-palette-outline" label={t('profile.appearance')} value={t(`settings.theme${theme[0].toUpperCase()}${theme.slice(1)}` as 'settings.themeDark')} onPress={() => router.push('/settings')} />
         <ListRow icon="language-outline" label={t('profile.titleLanguage')} value={TITLE_LANGUAGES.find((l) => l.code === lang)?.name} onPress={() => router.push('/settings')} />
         <ListRow icon="swap-horizontal-outline" label={t('profile.importExport')} onPress={() => router.push('/import-export')} />
-        <ListRow icon="shield-checkmark-outline" label={t('profile.privacy')} onPress={() => router.push('/privacy')} />
+        <ListRow icon="shield-checkmark-outline" label={t('profile.privacy')} onPress={() => router.push('/privacy')} last />
       </Card>
 
       {MONETIZATION_ENABLED ? null : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2), padding: space(4), borderRadius: radius.lg, backgroundColor: p.accentSoft }}>
-          <Icon name="sparkles" size={18} color={p.accent} />
-          <Text style={{ ...type.label, color: p.accent, flex: 1 }}>{t('pro.title')}</Text>
-          <Text style={{ ...type.caption, color: p.accent }}>{t('pro.comingSoon')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), padding: space(4), borderRadius: radius.lg, borderWidth: hairline * 2, borderColor: p.border }}>
+          <Icon name="sparkles-outline" size={18} color={p.text} />
+          <Text style={{ ...type.label, color: p.text, flex: 1 }}>{t('pro.title')}</Text>
+          <Text style={{ ...type.caption, color: p.textFaint }}>{t('pro.comingSoon')}</Text>
         </View>
       )}
 

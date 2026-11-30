@@ -1,11 +1,14 @@
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { categoryLabel, t, TKey } from '@/i18n';
 import { formatOf, physicalSize, spineStyle } from '@/lib/physical';
-import { radius, space, type, useTheme } from '@/theme';
+import { hairline, radius, space, type, useTheme } from '@/theme';
 import { ShelfItem } from '@/types';
 import { Artwork } from './Artwork';
-import { SpineFace } from './Spine';
+import { StatusPill } from './Media';
 import { Button } from './ui';
 
 export interface Rect {
@@ -24,86 +27,135 @@ interface Props {
 }
 
 const native = Platform.OS !== 'web';
+const spring = (v: Animated.Value, toValue: number, cfg: Partial<Animated.SpringAnimationConfig> = {}) =>
+  Animated.spring(v, { toValue, useNativeDriver: native, damping: 16, stiffness: 140, mass: 0.9, ...cfg });
 
 /**
- * "Take it off the shelf": the spine slides out and turns towards you (rotateY),
- * handing over to the front cover at the halfway point. Vinyl also slides its record
- * out of the sleeve. Reversed when put back.
+ * Taking an item off the shelf.
+ * 1. The spine morphs into the front cover: a non-uniform scale from the spine's
+ *    footprint to the cover, a spring-driven swing (rotateY 70° → 0°) and the spine
+ *    colour dissolving into the artwork, while the page behind blurs.
+ * 2. In hand it floats gently; dragging tilts it in 3D with a moving light sheen;
+ *    pulling down puts it back. Vinyl records slide out and spin.
+ * 3. Putting it back runs the morph in reverse into the gap on the shelf.
  */
 export function PickUp({ item, title, origin, onOpen, onClose }: Props) {
   const p = useTheme();
+  const insets = useSafeAreaInsets();
   const { width: sw, height: sh } = useWindowDimensions();
   const [progress] = useState(() => new Animated.Value(0));
+  const [sheet] = useState(() => new Animated.Value(0));
   const [record] = useState(() => new Animated.Value(0));
+  const [spin] = useState(() => new Animated.Value(0));
+  const [bob] = useState(() => new Animated.Value(0));
+  const [tilt] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  const [reduceMotion, setReduceMotion] = useState(false);
+
   const f = formatOf(item);
   const size = physicalSize(item);
   const st = spineStyle(item);
+  const isCase = !!st.band;
+  const isVinyl = f === 'vinyl';
 
-  // Face size: fit ~65% of the width and ~48% of the height.
-  const maxW = Math.min(sw * (size.frontAspect >= 1 ? 0.62 : 0.6), 320);
-  const faceW = Math.min(maxW, sh * 0.48 * size.frontAspect);
+  const maxW = Math.min(sw * (size.frontAspect >= 1 ? 0.66 : 0.6), 340);
+  const faceW = Math.min(maxW, sh * 0.46 * size.frontAspect);
   const faceH = faceW / size.frontAspect;
-  const cx = sw / 2;
-  const cy = Math.min(sh * 0.4, faceH / 2 + 80);
+  const cx = sw / 2 - (isVinyl ? faceW * 0.16 : 0);
+  const cy = insets.top + Math.max(faceH / 2 + 56, sh * 0.36);
   const dx = origin.x + origin.width / 2 - cx;
   const dy = origin.y + origin.height / 2 - cy;
-  const isCase = !!st.band;
+  const sx = origin.width / faceW;
+  const sy = origin.height / faceH;
 
   useEffect(() => {
-    Animated.timing(progress, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(() => {
-      if (f === 'vinyl') Animated.spring(record, { toValue: 1, useNativeDriver: native, friction: 7 }).start();
-    });
-  }, [progress, record, f]);
+    let loops: Animated.CompositeAnimation[] = [];
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduced) => {
+        if (cancelled) return;
+        setReduceMotion(!!reduced);
+        const enter = reduced
+          ? Animated.timing(progress, { toValue: 1, duration: 200, useNativeDriver: native })
+          : spring(progress, 1, { damping: 14, stiffness: 120 });
+        Animated.parallel([enter, Animated.sequence([Animated.delay(reduced ? 0 : 220), spring(sheet, 1, { damping: 20 })])]).start(() => {
+          if (reduced || cancelled) return;
+          loops = [
+            Animated.loop(
+              Animated.sequence([
+                Animated.timing(bob, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
+                Animated.timing(bob, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
+              ]),
+            ),
+          ];
+          if (isVinyl) {
+            spring(record, 1, { damping: 12 }).start();
+            loops.push(Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: native })));
+          }
+          loops.forEach((l) => l.start());
+        });
+      });
+    return () => {
+      cancelled = true;
+      loops.forEach((l) => l.stop());
+    };
+  }, [progress, sheet, record, spin, bob, isVinyl]);
 
   const close = (then: () => void) => {
-    Animated.timing(record, { toValue: 0, duration: 160, useNativeDriver: native }).start(() =>
-      Animated.timing(progress, { toValue: 0, duration: 460, easing: Easing.inOut(Easing.cubic), useNativeDriver: native }).start(then),
+    bob.stopAnimation();
+    spin.stopAnimation();
+    Animated.parallel([
+      spring(tilt.x, 0),
+      spring(tilt.y, 0),
+      Animated.timing(sheet, { toValue: 0, duration: 180, useNativeDriver: native }),
+      Animated.timing(record, { toValue: 0, duration: 180, useNativeDriver: native }),
+    ]).start(() =>
+      (reduceMotion
+        ? Animated.timing(progress, { toValue: 0, duration: 160, useNativeDriver: native })
+        : spring(progress, 0, { damping: 18, stiffness: 170, overshootClamping: true })
+      ).start(then),
     );
   };
 
-  const half = [0, 0.5, 1];
-  const spineStyleAnim = {
-    position: 'absolute' as const,
-    left: cx - origin.width / 2,
-    top: cy - origin.height / 2,
-    opacity: progress.interpolate({ inputRange: [0, 0.49, 0.5, 1], outputRange: [1, 1, 0, 0] }),
+  const pan = PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
+    onPanResponderMove: (_e, g) => tilt.setValue({ x: g.dx, y: g.dy }),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dy > 120 || g.vy > 1.2) close(onClose);
+      else Animated.parallel([spring(tilt.x, 0, { damping: 11 }), spring(tilt.y, 0, { damping: 11 })]).start();
+    },
+  });
+
+  const range = [0, 1];
+  const morph = {
     transform: [
-      { perspective: 900 },
-      { translateX: progress.interpolate({ inputRange: half, outputRange: [dx, dx * 0.35, 0] }) },
-      { translateY: progress.interpolate({ inputRange: half, outputRange: [dy, dy * 0.35 - 30, 0] }) },
-      { rotateY: progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '90deg'] }) },
-    ],
-  };
-  const startScale = Math.max(0.2, origin.height / faceH);
-  const faceAnim = {
-    position: 'absolute' as const,
-    left: cx - faceW / 2,
-    top: cy - faceH / 2,
-    width: faceW,
-    height: faceH,
-    opacity: progress.interpolate({ inputRange: [0, 0.5, 0.51, 1], outputRange: [0, 0, 1, 1] }),
-    transform: [
-      { perspective: 900 },
-      { translateX: progress.interpolate({ inputRange: half, outputRange: [dx, dx * 0.35, 0] }) },
-      { translateY: progress.interpolate({ inputRange: half, outputRange: [dy, dy * 0.35 - 30, 0] }) },
-      { scale: progress.interpolate({ inputRange: half, outputRange: [startScale, (startScale + 1) / 2, 1] }) },
-      { rotateY: progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-90deg', '-90deg', '0deg'] }) },
+      { perspective: 1000 },
+      { translateX: progress.interpolate({ inputRange: range, outputRange: [dx, 0] }) },
+      { translateY: Animated.add(progress.interpolate({ inputRange: range, outputRange: [dy, 0] }), Animated.multiply(tilt.y, 0.35)) },
+      { translateY: bob.interpolate({ inputRange: range, outputRange: [0, -6] }) },
+      { rotateY: progress.interpolate({ inputRange: range, outputRange: ['70deg', '0deg'] }) },
+      { rotateY: tilt.x.interpolate({ inputRange: [-200, 200], outputRange: ['-22deg', '22deg'], extrapolate: 'clamp' }) },
+      { rotateX: tilt.y.interpolate({ inputRange: [-200, 200], outputRange: ['16deg', '-16deg'], extrapolate: 'clamp' }) },
+      { rotateX: bob.interpolate({ inputRange: range, outputRange: ['0deg', '2deg'] }) },
+      { scaleX: progress.interpolate({ inputRange: range, outputRange: [sx, 1] }) },
+      { scaleY: progress.interpolate({ inputRange: range, outputRange: [sy, 1] }) },
     ],
   };
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={() => close(onClose)}>
-      <Animated.View style={{ position: 'absolute', inset: 0, backgroundColor: p.overlay, opacity: progress.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
-        <Pressable style={{ flex: 1 }} onPress={() => close(onClose)} accessibilityLabel={t('shelf.putBack')} />
+    <Modal transparent visible animationType="none" onRequestClose={() => close(onClose)} statusBarTranslucent>
+      {/* Backdrop: the page blurs and lightens behind the item. */}
+      <Animated.View style={{ position: 'absolute', inset: 0, opacity: progress.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
+        <BlurView intensity={40} tint={p.scheme === 'dark' ? 'dark' : 'light'} style={{ flex: 1, backgroundColor: p.overlay }}>
+          <Pressable style={{ flex: 1 }} onPress={() => close(onClose)} accessibilityLabel={t('shelf.putBack')} />
+        </BlurView>
       </Animated.View>
 
-      <Animated.View style={spineStyleAnim} pointerEvents="none">
-        <SpineFace item={item} title={title} width={origin.width} height={origin.height} />
-      </Animated.View>
-
-      <Animated.View style={faceAnim} pointerEvents="none">
-        {f === 'vinyl' ? (
-          // The record slides out of the sleeve to the right.
+      <Animated.View
+        {...pan.panHandlers}
+        style={[{ position: 'absolute', left: cx - faceW / 2, top: cy - faceH / 2, width: faceW, height: faceH }, morph]}
+      >
+        {isVinyl ? (
           <Animated.View
             style={{
               position: 'absolute',
@@ -111,79 +163,119 @@ export function PickUp({ item, title, origin, onOpen, onClose }: Props) {
               left: faceW * 0.03,
               width: faceH * 0.94,
               height: faceH * 0.94,
-              borderRadius: faceH,
-              backgroundColor: '#111114',
-              borderWidth: 2,
-              borderColor: 'rgba(255,255,255,0.22)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transform: [{ translateX: record.interpolate({ inputRange: [0, 1], outputRange: [0, faceW * 0.38] }) }],
+              transform: [
+                { translateX: record.interpolate({ inputRange: [0, 1], outputRange: [0, faceW * 0.3] }) },
+                { rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) },
+              ],
             }}
           >
-            {[0.86, 0.72, 0.58].map((r) => (
-              <View key={r} style={{ position: 'absolute', width: faceH * 0.94 * r, height: faceH * 0.94 * r, borderRadius: faceH, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }} />
-            ))}
-            <View style={{ width: faceH * 0.3, height: faceH * 0.3, borderRadius: faceH, backgroundColor: st.bg, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#0d0d0f' }} />
+            <View style={{ flex: 1, borderRadius: faceH, backgroundColor: '#111113', alignItems: 'center', justifyContent: 'center' }}>
+              {[0.9, 0.78, 0.66, 0.54].map((r) => (
+                <View key={r} style={{ position: 'absolute', width: faceH * 0.94 * r, height: faceH * 0.94 * r, borderRadius: faceH, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }} />
+              ))}
+              <View style={{ width: faceH * 0.3, height: faceH * 0.3, borderRadius: faceH, backgroundColor: st.bg, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ position: 'absolute', top: 6, width: 14, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.6)' }} />
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#111113' }} />
+              </View>
             </View>
           </Animated.View>
         ) : null}
 
         <View
           style={{
-            width: faceW,
-            height: faceH,
-            borderRadius: isCase ? 8 : f === 'cd' ? 4 : 3,
+            flex: 1,
+            borderRadius: isCase ? 10 : 6,
             overflow: 'hidden',
             backgroundColor: isCase ? st.band!.color : '#000',
-            padding: isCase ? 5 : f === 'cd' ? 4 : 0,
-            paddingTop: isCase ? 18 : f === 'cd' ? 4 : 0,
+            padding: isCase ? 4 : 0,
+            paddingTop: isCase ? 16 : 0,
+            borderWidth: hairline,
+            borderColor: 'rgba(0,0,0,0.12)',
             shadowColor: '#000',
-            shadowOpacity: 0.5,
-            shadowRadius: 24,
-            shadowOffset: { width: 0, height: 16 },
-            elevation: 12,
+            shadowOpacity: p.scheme === 'light' ? 0.22 : 0.55,
+            shadowRadius: 30,
+            shadowOffset: { width: 0, height: 22 },
+            elevation: 16,
           }}
         >
           {isCase ? (
-            <Text style={{ position: 'absolute', top: 3, alignSelf: 'center', color: st.band!.fg, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{st.band!.text}</Text>
+            <Text style={{ position: 'absolute', top: 2, alignSelf: 'center', color: st.band!.fg, fontSize: 9, fontWeight: '700', letterSpacing: 1.4 }}>{st.band!.text}</Text>
           ) : null}
           <Artwork
             category={item.category}
             title={title}
             uri={item.coverUrl}
-            width={faceW - (isCase ? 10 : f === 'cd' ? 8 : 0)}
-            aspect={(faceW - (isCase ? 10 : f === 'cd' ? 8 : 0)) / (faceH - (isCase ? 23 : f === 'cd' ? 8 : 0))}
-            rounded={isCase ? 3 : 2}
+            width={faceW - (isCase ? 8 : 0)}
+            aspect={(faceW - (isCase ? 8 : 0)) / (faceH - (isCase ? 20 : 0))}
+            rounded={isCase ? 6 : 0}
           />
-          {/* Book hinge / CD case hinge highlight on the left edge. */}
+          {/* Spine colour dissolving into the cover during the morph. */}
+          <Animated.View
+            pointerEvents="none"
+            style={{ position: 'absolute', inset: 0, backgroundColor: st.bg, opacity: progress.interpolate({ inputRange: [0, 0.45], outputRange: [1, 0], extrapolate: 'clamp' }) }}
+          />
+          {/* Moving light sheen that follows the tilt. */}
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -faceH * 0.2,
+              bottom: -faceH * 0.2,
+              width: faceW * 0.7,
+              opacity: 0.55,
+              transform: [
+                { translateX: Animated.add(tilt.x.interpolate({ inputRange: [-200, 200], outputRange: [-faceW * 0.9, faceW * 1.1], extrapolate: 'clamp' }), progress.interpolate({ inputRange: range, outputRange: [-faceW, 0] })) },
+                { rotate: '18deg' },
+              ],
+            }}
+          >
+            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.35)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+          </Animated.View>
+          {/* Hinge line on books and CD cases. */}
           {f === 'hardcover' || f === 'paperback' || f === 'tpb' || f === 'cd' ? (
-            <View style={{ position: 'absolute', left: f === 'cd' ? 4 : 0, top: 0, bottom: 0, width: f === 'cd' ? 10 : 7, backgroundColor: f === 'cd' ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.22)' }} />
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 }}>
+              <LinearGradient colors={['rgba(0,0,0,0.28)', 'rgba(255,255,255,0.12)', 'rgba(0,0,0,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+            </View>
           ) : null}
         </View>
       </Animated.View>
 
+      {/* Glass sheet with the essentials. */}
       <Animated.View
         style={{
           position: 'absolute',
-          left: space(5),
-          right: space(5),
-          top: cy + faceH / 2 + space(6),
-          alignItems: 'center',
-          gap: space(1),
-          opacity: progress.interpolate({ inputRange: [0, 0.75, 1], outputRange: [0, 0, 1] }),
+          left: space(3),
+          right: space(3),
+          bottom: Math.max(insets.bottom, space(3)),
+          borderRadius: radius.xl,
+          overflow: 'hidden',
+          borderWidth: hairline,
+          borderColor: p.border,
+          opacity: sheet,
+          transform: [{ translateY: sheet.interpolate({ inputRange: range, outputRange: [60, 0] }) }],
         }}
       >
-        <Text numberOfLines={2} style={{ ...type.title, color: '#fff', textAlign: 'center' }}>
-          {title}
-        </Text>
-        <Text style={{ ...type.label, color: 'rgba(255,255,255,0.75)', textAlign: 'center' }}>
-          {[item.creator, item.year, `${categoryLabel(item.category)} · ${t(`format.${f}` as TKey)}`].filter(Boolean).join(' · ')}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(4) }}>
-          <Button label={t('shelf.openDetails')} small icon="open-outline" onPress={() => close(onOpen)} />
-          <Button label={t('shelf.putBack')} small variant="secondary" icon="return-down-back-outline" onPress={() => close(onClose)} style={{ borderRadius: radius.md }} />
-        </View>
+        <BlurView intensity={60} tint={p.scheme === 'dark' ? 'dark' : 'light'} style={{ backgroundColor: p.glass, padding: space(5), gap: space(1.5) }}>
+          <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: p.borderStrong, marginBottom: space(2) }} />
+          <Text numberOfLines={2} style={{ ...type.title, color: p.text }}>
+            {title}
+          </Text>
+          <Text style={{ ...type.body, color: p.textMuted }}>
+            {[item.creator, item.year].filter(Boolean).join(' · ')}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(1) }}>
+            <StatusPill status={item.status} category={item.category} />
+            <Text style={{ ...type.caption, color: p.textFaint }}>
+              {categoryLabel(item.category)} · {t(`format.${f}` as TKey)}
+            </Text>
+            {item.rating ? <Text style={{ ...type.caption, color: p.textFaint }}>★ {item.rating}</Text> : null}
+          </View>
+          <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(4) }}>
+            <Button label={t('shelf.openDetails')} icon="arrow-forward" onPress={() => close(onOpen)} style={{ flex: 1 }} />
+            <Button label={t('shelf.putBack')} variant="secondary" onPress={() => close(onClose)} style={{ flex: 1 }} />
+          </View>
+          <Text style={{ ...type.caption, color: p.textFaint, textAlign: 'center', marginTop: space(2) }}>{t('shelf.dragHint')}</Text>
+        </BlurView>
       </Animated.View>
     </Modal>
   );

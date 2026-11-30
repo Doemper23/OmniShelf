@@ -12,7 +12,7 @@ import { displayTitle } from '@/lib/languages';
 import { useSearch } from '@/lib/search/useSearch';
 import { useTitleLanguage } from '@/store/settings';
 import { selectByStatus, useShelf } from '@/store/shelf';
-import { radius, space, type, useTheme } from '@/theme';
+import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, ShelfItem } from '@/types';
 
 export default function HomeScreen() {
@@ -37,13 +37,13 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + space(4), paddingBottom: space(10) }} keyboardShouldPersistTaps="handled">
-        <View style={{ paddingHorizontal: space(4), marginBottom: space(4) }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + space(4), paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+        <View style={{ paddingHorizontal: space(5), marginBottom: space(4) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <Text style={{ ...type.display, color: p.text }}>{t('app.name')}</Text>
             {DEMO ? (
-              <View style={{ paddingHorizontal: space(2), paddingVertical: 3, borderRadius: radius.pill, backgroundColor: p.accentSoft }}>
-                <Text style={{ ...type.caption, color: p.accent }}>{t('demo.badge')}</Text>
+              <View style={{ paddingHorizontal: space(2.5), paddingVertical: 3, borderRadius: radius.pill, borderWidth: hairline * 2, borderColor: p.border }}>
+                <Text style={{ ...type.caption, color: p.textMuted }}>{t('demo.badge')}</Text>
               </View>
             ) : null}
           </View>
@@ -51,7 +51,7 @@ export default function HomeScreen() {
           {!searching && empty ? <Text style={{ ...type.body, color: p.textMuted, marginTop: space(1) }}>{t('app.tagline')}</Text> : null}
         </View>
 
-        <View style={{ paddingHorizontal: space(4), marginBottom: space(4) }}>
+        <View style={{ paddingHorizontal: space(5), marginBottom: space(4) }}>
           <Input
             icon="search"
             value={query}
@@ -72,9 +72,9 @@ export default function HomeScreen() {
         </View>
 
         {toast ? (
-          <View style={{ marginHorizontal: space(4), marginBottom: space(2), padding: space(3), borderRadius: radius.md, backgroundColor: p.success + '1F', flexDirection: 'row', gap: space(2), alignItems: 'center' }}>
-            <Icon name="checkmark-circle" size={18} color={p.success} />
-            <Text style={{ ...type.label, color: p.success, flex: 1 }}>{toast}</Text>
+          <View style={{ marginHorizontal: space(5), marginBottom: space(2), paddingVertical: space(3), paddingHorizontal: space(4), borderRadius: radius.pill, backgroundColor: p.ink, flexDirection: 'row', gap: space(2), alignItems: 'center' }}>
+            <Icon name="checkmark-circle" size={18} color={p.onInk} />
+            <Text style={{ ...type.label, color: p.onInk, flex: 1 }}>{toast}</Text>
           </View>
         ) : null}
 
@@ -99,7 +99,7 @@ export default function HomeScreen() {
           <>
             {inProgress.length ? (
               <Section title={t('home.continue')} style={{ marginTop: space(2) }}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(4) }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(5) }}>
                   {inProgress.map((i) => (
                     <ContinueCard key={i.id} item={i} />
                   ))}
@@ -141,7 +141,7 @@ function Carousel({ items, showStatus }: { items: ShelfItem[]; showStatus?: bool
   const { width } = useWindowDimensions();
   const cardW = Math.min(128, Math.max(104, (Math.min(width, 720) - space(8)) / 3.3));
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(4) }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(5) }}>
       {items.slice(0, 20).map((i) => (
         <MediaCard key={i.id} item={i} width={cardW} showStatus={showStatus} />
       ))}
@@ -160,7 +160,7 @@ function ContinueCard({ item }: { item: ShelfItem }) {
   return (
     <Pressable
       onPress={() => openItem(item.id)}
-      style={({ pressed }) => ({ width: 272, flexDirection: 'row', gap: space(3), padding: space(3), borderRadius: radius.lg, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, opacity: pressed ? 0.9 : 1 })}
+      style={({ pressed }) => ({ width: 280, flexDirection: 'row', gap: space(3.5), padding: space(3), borderRadius: radius.lg, backgroundColor: p.surface, borderWidth: hairline * 2, borderColor: p.border, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
       <Artwork category={item.category} title={item.title} uri={item.coverUrl} width={64} aspect={2 / 3} rounded={radius.sm} />
       <View style={{ flex: 1, justifyContent: 'space-between' }}>
@@ -179,9 +179,9 @@ function ContinueCard({ item }: { item: ShelfItem }) {
               onPress={() => setProgress(item.id, pr.current + step)}
               accessibilityLabel="Increase progress"
               hitSlop={8}
-              style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Icon name="add" size={18} color={p.accent} />
+              <Icon name="add" size={18} color={p.onInk} />
             </Pressable>
           ) : null}
         </View>

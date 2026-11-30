@@ -25,7 +25,10 @@ export default function RootLayout() {
     // (demo builds have no network: they seed a sample library instead).
     const onHydrated = () => {
       if (!DEMO) return void runEnrichment();
-      if (demoSeedNeeded(Object.keys(useShelf.getState().items).length === 0)) {
+      const empty = Object.keys(useShelf.getState().items).length === 0;
+      if (demoSeedNeeded(empty)) {
+        // A new sample library replaces the old one (preview data only).
+        if (!empty) useShelf.getState().clearAll();
         const seed = demoSeed();
         useShelf.getState().importItems(seed.items, seed.collections);
       }

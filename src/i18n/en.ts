@@ -39,9 +39,10 @@ const en = {
     sort: { category: 'By type', creator: 'By creator', title: 'A–Z', color: 'By colour' },
     emptyTitle: 'Your physical shelf is empty',
     emptyBody: 'Open any item and switch on “I own a physical copy”. It appears here as a spine, sized from its format and details.',
-    openDetails: 'Open details',
+    openDetails: 'Details',
     putBack: 'Put back',
     hint: 'Tap a spine to take it off the shelf.',
+    dragHint: 'Drag to tilt · pull down to put it back',
   },
   status: {
     queue: 'Queue',

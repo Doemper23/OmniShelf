@@ -20,9 +20,11 @@ js = js.replace(/"(\/assets\/[^"]+?\.(ttf|png))"/g, (whole, url) => {
 js = js.replace(/<\/script/gi, '<\\/script');
 
 const page = `<title>OmniShelf Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-  :root { color-scheme: dark; }
-  html, body { height: 100%; background: #0B0B0F; }
+  :root { color-scheme: light; }
+  html, body { height: 100%; background: #FFFFFF; }
   body { overflow: hidden; }
   #root { display: flex; height: 100%; flex: 1; }
 </style>

@@ -15,8 +15,8 @@ export default function SettingsScreen() {
         value={themeMode}
         onChange={setThemeMode}
         options={[
-          { value: 'dark', label: t('settings.themeDark') },
           { value: 'light', label: t('settings.themeLight') },
+          { value: 'dark', label: t('settings.themeDark') },
           { value: 'system', label: t('settings.themeSystem') },
         ]}
       />

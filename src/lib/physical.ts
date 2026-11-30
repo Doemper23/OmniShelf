@@ -109,8 +109,9 @@ export function spineStyle(item: Pick<ShelfItem, 'id' | 'title' | 'category' | '
   const h = hash(item.title + item.id);
   const hue = h % 360;
   const f = formatOf(item);
-  const sat = 28 + (h >> 9) % 35;
-  const light = 22 + (h >> 15) % 40;
+  // A curated, slightly desaturated range reads as "designed" rather than random.
+  const sat = 38 + ((h >> 9) % 32);
+  const light = 30 + ((h >> 15) % 36);
   const bg = `hsl(${hue}, ${sat}%, ${light}%)`;
   const fg = light > 52 ? 'rgba(15,15,20,0.9)' : 'rgba(255,255,255,0.92)';
   switch (f) {

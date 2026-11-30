@@ -1,17 +1,18 @@
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { openItem } from '@/components/Media';
 import { PickUp, Rect } from '@/components/PickUp';
 import { Measurable, Spine } from '@/components/Spine';
-import { Button, Chip, ChipRow, EmptyState } from '@/components/ui';
+import { Button, Chip, ChipRow, EmptyState, Segmented } from '@/components/ui';
 import { categoryLabel, t, TKey } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
 import { packShelf, ShelfSort, sortForShelf } from '@/lib/physical';
 import { useTitleLanguage } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
-import { space, type, useTheme } from '@/theme';
+import { space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, Category, ShelfItem } from '@/types';
 
 const SORTS: ShelfSort[] = ['category', 'creator', 'title', 'color'];
@@ -27,22 +28,22 @@ export default function ShelfScreen() {
   const [refs] = useState(() => new Map<string, Measurable | null>());
 
   const owned = useMemo(() => Object.values(items).filter((i) => i.owned), [items]);
-  const present = CATEGORIES.filter((c) => owned.some((i) => i.category === c));
+  const counts = useMemo(() => CATEGORIES.map((c) => ({ c, n: owned.filter((i) => i.category === c).length })).filter((x) => x.n), [owned]);
   const visible = useMemo(
     () => sortForShelf(owned.filter((i) => !category || i.category === category), sort, (i) => displayTitle(i, lang)),
     [owned, category, sort, lang],
   );
 
   const contentW = Math.min(width, 960);
-  const rowWidth = contentW - space(8) - 24; // gutters + room for a bookend
+  const rowWidth = contentW - space(10);
   const pxPerMm = contentW >= 700 ? 0.85 : 0.8;
-  const rows = useMemo(() => packShelf(visible, rowWidth, pxPerMm), [visible, rowWidth, pxPerMm]);
+  const rows = useMemo(() => packShelf(visible, rowWidth, pxPerMm, 2), [visible, rowWidth, pxPerMm]);
 
   const pick = (item: ShelfItem) => {
     const node = refs.get(item.id);
     if (!node) return;
     node.measureInWindow((x, y, w, h) => {
-      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       setPicked({ item, rect: { x, y, width: w, height: h } });
     });
   };
@@ -60,35 +61,43 @@ export default function ShelfScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space(12) }}>
-        <View style={{ paddingHorizontal: space(4), paddingTop: space(1), paddingBottom: space(3) }}>
-          <Text style={{ ...type.caption, color: p.textMuted }}>
-            {t('shelf.subtitle', { count: owned.length })} · {t('shelf.hint')}
-          </Text>
-        </View>
-        <ChipRow>
-          {SORTS.map((s) => (
-            <Chip key={s} label={t(`shelf.sort.${s}` as TKey)} active={sort === s} onPress={() => setSort(s)} />
+      <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}>
+        {/* Summary: what the collection is made of. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(5), paddingHorizontal: space(5), paddingTop: space(1) }}>
+          <View>
+            <Text style={{ ...type.number, color: p.text }}>{owned.length}</Text>
+            <Text style={{ ...type.caption, color: p.textMuted }}>{t('shelf.subtitle', { count: owned.length }).replace(/^\d+\s/, '')}</Text>
+          </View>
+          {counts.slice(0, 4).map(({ c, n }) => (
+            <View key={c}>
+              <Text style={{ ...type.number, color: p.textFaint }}>{n}</Text>
+              <Text style={{ ...type.caption, color: p.textMuted }}>{categoryLabel(c, n !== 1)}</Text>
+            </View>
           ))}
-        </ChipRow>
-        {present.length > 1 ? (
-          <View style={{ marginTop: space(2) }}>
+        </View>
+
+        <View style={{ paddingHorizontal: space(5), marginTop: space(6) }}>
+          <Segmented<ShelfSort> value={sort} onChange={setSort} options={SORTS.map((s) => ({ value: s, label: t(`shelf.sort.${s}` as TKey) }))} />
+        </View>
+        {counts.length > 1 ? (
+          <View style={{ marginTop: space(3) }}>
             <ChipRow>
               <Chip label={t('common.all')} active={!category} onPress={() => setCategory(null)} />
-              {present.map((c) => (
-                <Chip key={c} label={categoryLabel(c, true)} active={category === c} onPress={() => setCategory(category === c ? null : c)} />
+              {counts.map(({ c, n }) => (
+                <Chip key={c} label={categoryLabel(c, true)} count={n} active={category === c} onPress={() => setCategory(category === c ? null : c)} />
               ))}
             </ChipRow>
           </View>
         ) : null}
 
-        <View style={{ marginTop: space(6), alignSelf: 'center', width: contentW }}>
+        <Text style={{ ...type.caption, color: p.textFaint, paddingHorizontal: space(5), marginTop: space(6) }}>{t('shelf.hint')}</Text>
+
+        <View style={{ marginTop: space(4), alignSelf: 'center', width: contentW }}>
           {rows.map((row, ri) => {
-            const used = row.reduce((n, s) => n + s.width + 1, 0);
             const tallest = Math.max(...row.map((s) => s.height));
             return (
-              <View key={ri} style={{ marginBottom: space(7) }}>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 1, paddingHorizontal: space(4), minHeight: tallest + 10 }}>
+              <View key={ri} style={{ marginBottom: space(10) }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: space(5), minHeight: tallest + 12 }}>
                   {row.map((s) => (
                     <Spine
                       key={s.item.id}
@@ -103,14 +112,13 @@ export default function ShelfScreen() {
                       onPress={() => pick(s.item)}
                     />
                   ))}
-                  {/* A simple bookend when the row has room left. */}
-                  {rowWidth - used > 16 ? (
-                    <View style={{ width: 8, height: Math.min(56, tallest * 0.45), marginLeft: 3, backgroundColor: p.textFaint, borderTopLeftRadius: 2, borderTopRightRadius: 6 }} />
-                  ) : null}
                 </View>
-                {/* The board. */}
-                <View style={{ marginHorizontal: space(2), height: 10, borderRadius: 3, backgroundColor: p.surfaceAlt, borderTopWidth: 1, borderTopColor: p.border }} />
-                <View style={{ marginHorizontal: space(4), height: 8, backgroundColor: p.scheme === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.07)', borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }} />
+                {/* A floating ledge: one fine line and a soft contact shadow. */}
+                <View style={{ marginHorizontal: space(3), height: 1, backgroundColor: p.borderStrong }} />
+                <LinearGradient
+                  colors={[p.scheme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(12,12,20,0.07)', 'rgba(0,0,0,0)']}
+                  style={{ marginHorizontal: space(6), height: 14 }}
+                />
               </View>
             );
           })}

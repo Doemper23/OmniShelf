@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { radius, useTheme } from '@/theme';
+import { hairline, radius, useTheme } from '@/theme';
 import { CATEGORY_META, Category } from '@/types';
 
 interface Props {
@@ -29,7 +29,7 @@ export function Artwork({ category, title, uri, width, aspect, rounded = radius.
   const [failed, setFailed] = useState(false);
 
   return (
-    <View style={{ width, height, borderRadius: rounded, overflow: 'hidden', backgroundColor: p.surfaceAlt }}>
+    <View style={{ width, height, borderRadius: rounded, overflow: 'hidden', backgroundColor: p.surfaceAlt, borderWidth: hairline, borderColor: p.border }}>
       {uri && !failed ? (
         <>
           {mismatch ? (
@@ -45,10 +45,10 @@ export function Artwork({ category, title, uri, width, aspect, rounded = radius.
           />
         </>
       ) : (
-        <View style={[StyleSheet.absoluteFill, styles.placeholder, { backgroundColor: meta.color + '22' }]}>
-          <Ionicons name={meta.icon as keyof typeof Ionicons.glyphMap} size={Math.max(16, width / 4)} color={meta.color} />
+        <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
+          <Ionicons name={meta.icon as keyof typeof Ionicons.glyphMap} size={Math.max(16, width / 5)} color={p.textFaint} />
           {width >= 80 ? (
-            <Text numberOfLines={3} style={[styles.phTitle, { color: p.text, fontSize: Math.max(10, width / 10) }]}>
+            <Text numberOfLines={3} style={[styles.phTitle, { color: p.textMuted, fontSize: Math.max(10, width / 11) }]}>
               {title}
             </Text>
           ) : null}
@@ -60,5 +60,5 @@ export function Artwork({ category, title, uri, width, aspect, rounded = radius.
 
 const styles = StyleSheet.create({
   placeholder: { alignItems: 'center', justifyContent: 'center', padding: 8, gap: 6 },
-  phTitle: { fontWeight: '700', textAlign: 'center' },
+  phTitle: { fontWeight: '600', textAlign: 'center', letterSpacing: -0.2 },
 });

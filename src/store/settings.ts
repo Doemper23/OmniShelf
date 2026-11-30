@@ -32,7 +32,7 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       titleLanguage: initialLang(),
-      themeMode: 'dark',
+      themeMode: 'light',
       libraryView: 'grid',
       analyticsConsent: false,
       installId: uuid(),
@@ -41,7 +41,13 @@ export const useSettings = create<SettingsState>()(
       setLibraryView: (libraryView) => set({ libraryView }),
       setAnalyticsConsent: (analyticsConsent) => set({ analyticsConsent }),
     }),
-    { name: 'omnishelf-settings-v1', version: 2, storage: createJSONStorage(() => AsyncStorage), migrate: (s) => s as SettingsState },
+    {
+      name: 'omnishelf-settings-v1',
+      version: 3,
+      storage: createJSONStorage(() => AsyncStorage),
+      // v3: light became the default look; earlier installs had dark as an implicit default.
+      migrate: (s, version) => (version < 3 ? { ...(s as SettingsState), themeMode: 'light' } : s) as SettingsState,
+    },
   ),
 );
 
