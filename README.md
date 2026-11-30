@@ -17,7 +17,7 @@ OmniShelf doesn't try to replace any one review site. It gives you a single libr
 | Details | A unified media model with synopsis, genres, runtime, seasons/episodes, pages/ISBN/publisher, chapters/volumes, platforms/developer, and album tracklists. |
 | Import / export | Letterboxd (ZIP/CSV), Goodreads CSV (to-read/currently-reading/read/DNF), OmniShelf JSON/CSV. Duplicates are merged across languages, and an item's status only ever moves forward. Full JSON backup and spreadsheet CSV export. |
 | Title languages | Up to 12 stored title variants per item; you choose the display language. |
-| Accounts & sync | Email + password, Sign in with Apple, Google. Local-first, so the app works fully offline and without an account. Sync is real-time across devices once signed in. |
+| Accounts & profiles | Email + password sign-up (name, password strength check, email confirmation), sign-in, forgot/reset password, private profile (name, @username, bio, initials avatar, member since, totals), profile editing, email and password change, sign-out, in-app account deletion. Apple/Google buttons appear only when listed in `EXPO_PUBLIC_AUTH_PROVIDERS`. The library also works without an account, and on sign-in the local library is synced up. Real-time sync across devices. |
 | Privacy | Opt-in anonymous analytics, privacy policy link, data export, in-app account deletion, clearing local data. |
 | Design | Light-first, content-first minimal UI: white canvas, hairline separators instead of boxes and shadows, a strong type scale, monochrome primary actions, a floating translucent tab bar, bento-style stats and spring motion. Dark and System modes are opt-in (Profile → Appearance). Mixed cover shapes are shown whole in uniform frames over a blurred backdrop. |
 | i18n | Every UI string lives in `src/i18n/en.ts` and goes through `t()`, with plurals and interpolation. Adding a language means adding one file. |
@@ -79,7 +79,8 @@ short-lived upload token, which proxies that inject API credentials break. On a 
 5. Configure Auth:
    - enable the Email, Apple and Google providers;
    - add the redirect URLs `omnishelf://auth-callback` and your web origin.
-6. Put `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` (or in EAS environment variables).
+6. Auth → URL Configuration: set Site URL to `https://omnishelf.pages.dev` and add redirect URLs `https://omnishelf.pages.dev/**` and `omnishelf://**` (email confirmation, password reset and email-change links land there). For production email volume, configure custom SMTP.
+7. Put `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` (or in EAS environment variables).
 
 ## Architecture
 
