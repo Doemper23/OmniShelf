@@ -82,6 +82,12 @@ for client-side routes. This "advanced mode" avoids the separate asset-upload st
 short-lived upload token, which proxies that inject API credentials break. On a normal machine,
 `npx wrangler pages deploy dist --project-name omnishelf` works as well.
 
+## Sign-in providers, privacy policy, domain
+
+- **Google / Apple sign-in:** prepared; step-by-step setup in [`docs/auth-providers.md`](docs/auth-providers.md) (includes `scripts/apple-client-secret.mjs`). Buttons appear when `EXPO_PUBLIC_AUTH_PROVIDERS` lists them.
+- **Privacy policy:** public page at `/privacy-policy` (text in `src/content/privacyPolicy.ts`). It stays "coming soon" until `EXPO_PUBLIC_OPERATOR_NAME` and `EXPO_PUBLIC_CONTACT_EMAIL` are set in the build. Have it reviewed by a lawyer before a commercial launch.
+- **Custom domain:** buy it (e.g. Cloudflare Registrar), add it under Pages → omnishelf → Custom domains, then add the new address to Supabase → Authentication → URL Configuration.
+
 ## Backend setup (Supabase)
 
 1. Create a project (EU region recommended for GDPR), then link it: `npx supabase link --project-ref <ref>`.

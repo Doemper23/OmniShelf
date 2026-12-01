@@ -64,6 +64,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" options={{ title: t('profile.settings') }} />
         <Stack.Screen name="import-export" options={{ title: t('profile.importExport') }} />
         <Stack.Screen name="privacy" options={{ title: t('privacy.title') }} />
+        <Stack.Screen name="privacy-policy" options={{ title: t('privacy.policyTitle') }} />
         <Stack.Screen name="auth" options={{ presentation: 'modal', title: t('auth.title') }} />
         <Stack.Screen name="account" options={{ title: t('account.editProfile') }} />
         <Stack.Screen name="reset-password" options={{ title: t('auth.resetTitle') }} />

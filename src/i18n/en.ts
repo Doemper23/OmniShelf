@@ -274,6 +274,8 @@ const en = {
     newEmail: 'New email address',
     emailPending: 'Confirmation sent to {{email}}. The change completes once you open the link.',
     changePassword: 'Change password',
+    setPassword: 'Set a password',
+    socialOnly: 'You signed in with {{providers}}. Set a password to also sign in with your email.',
     passwordChanged: 'Password changed.',
     stats: { items: 'Items', completed: 'Completed', owned: 'Owned', lists: 'Lists' },
     app: 'App',
@@ -309,6 +311,9 @@ const en = {
     analyticsHelp:
       'Helps us see which features are used. No titles, notes or personal data — only anonymous events like “item added”. Off by default.',
     policy: 'Privacy policy',
+    policyTitle: 'Privacy policy',
+    policyUpdated: 'Last updated {{date}}',
+    policyPending: 'The privacy policy is being finalised and will be published before launch.',
     exportData: 'Download all my data',
     deleteAccount: 'Delete my account',
     deleteAccountHelp: 'Permanently deletes your account and all cloud data. Your data on this device is kept unless you also clear it.',

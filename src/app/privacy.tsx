@@ -1,4 +1,3 @@
-import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
@@ -7,7 +6,6 @@ import { t } from '@/i18n';
 import { discardPending } from '@/lib/analytics';
 import { hasBackend } from '@/lib/backend';
 import { confirmAction } from '@/lib/confirm';
-import { PRIVACY_POLICY_URL } from '@/lib/legal';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
@@ -39,7 +37,7 @@ export default function PrivacyScreen() {
       </Card>
 
       <Card style={{ paddingVertical: space(1) }}>
-        <ListRow icon="document-text-outline" label={t('privacy.policy')} onPress={() => void WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL)} />
+        <ListRow icon="document-text-outline" label={t('privacy.policy')} onPress={() => router.push('/privacy-policy')} />
         <ListRow icon="download-outline" label={t('privacy.exportData')} onPress={() => router.push('/import-export')} />
         <ListRow
           icon="phone-portrait-outline"

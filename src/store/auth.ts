@@ -15,6 +15,8 @@ export interface AuthUser {
   /** Pending address after an email change, until confirmed. */
   newEmail?: string;
   createdAt?: string;
+  /** Sign-in methods linked to the account: 'email', 'google', 'apple'. */
+  providers: string[];
 }
 
 export interface Profile {
@@ -87,8 +89,20 @@ async function oauth(provider: 'google' | 'apple') {
   if (result.type === 'success') await exchangeFromUrl(result.url);
 }
 
-const toUser = (u: { id: string; email?: string; new_email?: string; created_at?: string } | undefined | null): AuthUser | null =>
-  u ? { id: u.id, email: u.email ?? undefined, newEmail: u.new_email ?? undefined, createdAt: u.created_at } : null;
+type RawUser = { id: string; email?: string; new_email?: string; created_at?: string; app_metadata?: { providers?: string[]; provider?: string } };
+const toUser = (u: RawUser | undefined | null): AuthUser | null =>
+  u
+    ? {
+        id: u.id,
+        email: u.email ?? undefined,
+        newEmail: u.new_email ?? undefined,
+        createdAt: u.created_at,
+        providers: u.app_metadata?.providers ?? (u.app_metadata?.provider ? [u.app_metadata.provider] : ['email']),
+      }
+    : null;
+
+/** True when the account can sign in with email + password (i.e. is not social-only). */
+export const hasPasswordLogin = (u: AuthUser | null) => !!u && u.providers.includes('email');
 
 export const useAuth = create<AuthState>()((set, get) => ({
   ready: !hasBackend,

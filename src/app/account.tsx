@@ -5,7 +5,7 @@ import { PasswordMeter } from '@/components/AuthPanel';
 import { Button, Input, Muted, Overline } from '@/components/ui';
 import { t, TKey } from '@/i18n';
 import { authErrorKey, checkPassword, isValidEmail, isValidUsername, normalizeUsername } from '@/lib/authValidation';
-import { useAuth } from '@/store/auth';
+import { hasPasswordLogin, useAuth } from '@/store/auth';
 import { radius, space, type, useTheme, webOnly } from '@/theme';
 
 /** Edit profile + email & password. Only reachable when signed in. */
@@ -127,27 +127,33 @@ function EmailForm() {
 }
 
 function PasswordForm() {
+  const user = useAuth((u) => u.user)!;
+  // Social-only accounts have no password yet: they can set one (no current password to confirm).
+  const needsCurrent = hasPasswordLogin(user);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const s = useStatus();
   return (
     <View style={{ gap: space(3) }}>
-      <Overline>{t('account.changePassword')}</Overline>
-      <Input value={current} onChangeText={setCurrent} placeholder={t('auth.currentPassword')} secureTextEntry autoComplete="current-password" icon="lock-closed-outline" />
+      <Overline>{needsCurrent ? t('account.changePassword') : t('account.setPassword')}</Overline>
+      {!needsCurrent ? <Muted style={{ fontSize: 13 }}>{t('account.socialOnly', { providers: user.providers.map((x) => x[0].toUpperCase() + x.slice(1)).join(', ') })}</Muted> : null}
+      {needsCurrent ? (
+        <Input value={current} onChangeText={setCurrent} placeholder={t('auth.currentPassword')} secureTextEntry autoComplete="current-password" icon="lock-closed-outline" />
+      ) : null}
       <Input value={next} onChangeText={setNext} placeholder={t('auth.newPassword')} secureTextEntry autoComplete="new-password" icon="lock-open-outline" />
       <PasswordMeter password={next} />
       <Input value={confirm} onChangeText={setConfirm} placeholder={t('auth.confirmPassword')} secureTextEntry autoComplete="new-password" icon="lock-open-outline" />
       <Button
-        label={t('account.changePassword')}
+        label={needsCurrent ? t('account.changePassword') : t('account.setPassword')}
         variant="secondary"
-        disabled={!current || !next}
+        disabled={(needsCurrent && !current) || !next}
         loading={s.busy}
         onPress={() =>
           void s.run(async () => {
             if (!checkPassword(next).ok) throw fail(t('auth.pw.rules'));
             if (next !== confirm) throw fail(t('auth.pw.mismatch'));
-            await useAuth.getState().updatePassword(next, current);
+            await useAuth.getState().updatePassword(next, needsCurrent ? current : undefined);
             setCurrent('');
             setNext('');
             setConfirm('');
