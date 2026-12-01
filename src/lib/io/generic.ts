@@ -83,7 +83,7 @@ function tableFromJson(text: string): Table {
 }
 
 // --- XML (flat record lists only) ---
-interface XNode {
+export interface XNode {
   name: string;
   attrs: Record<string, string>;
   children: XNode[];
@@ -99,7 +99,7 @@ const entity = (s: string) =>
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, '&');
 
-function parseXml(src: string): XNode {
+export function parseXml(src: string): XNode {
   const root: XNode = { name: '#root', attrs: {}, children: [], text: '' };
   const stack = [root];
   const re = /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g;
@@ -124,7 +124,7 @@ function parseXml(src: string): XNode {
   return root;
 }
 
-const textOf = (n: XNode): string => (n.children.length ? n.children.map(textOf).filter(Boolean).join('; ') : n.text.trim());
+export const textOf = (n: XNode): string => (n.children.length ? n.children.map(textOf).filter(Boolean).join('; ') : n.text.trim());
 
 function tableFromXml(text: string): Table {
   const root = parseXml(text);

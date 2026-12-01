@@ -5,6 +5,7 @@ import { parseCsvObjects } from './csv';
 import { BACKUP_APP_ID } from './exporters';
 import { ImportError } from './importError';
 import { decodeText, parseGenericFile } from './generic';
+import { looksLikeMolyXml, MOLY_FILE, parseMolyFiles } from './moly';
 
 export type ImportSource = 'letterboxd' | 'goodreads' | 'omnishelf' | 'moly' | 'generic';
 
@@ -18,6 +19,8 @@ export interface ParsedImport {
   sample?: string[];
   /** Which columns were recognised (generic imports). */
   columns?: string;
+  /** What was read from a multi-file export, e.g. "readings 21 · copies 76". */
+  files?: string;
 }
 
 export { ImportError };
@@ -66,6 +69,17 @@ export function parseLetterboxdCsv(text: string, fileName: string): IncomingItem
         importedFrom: 'letterboxd',
       };
     });
+}
+
+/** Moly.hu exports (XML files) and Letterboxd exports (CSV files) both arrive as ZIPs. */
+function parseZip(bytes: Uint8Array): ParsedImport {
+  const xml = unzipSync(bytes, { filter: (f) => MOLY_FILE.test(f.name) });
+  const names = Object.keys(xml);
+  if (names.length) {
+    const ignored = ['profile', 'messages', 'votes', 'badges'].filter((n) => Object.keys(unzipSync(bytes, { filter: (f) => new RegExp(`(^|/)${n}\\.xml$`, 'i').test(f.name) })).length);
+    return parseMolyFiles(names.map((n) => decodeText(xml[n])), ignored);
+  }
+  return parseLetterboxdZip(bytes);
 }
 
 export function parseLetterboxdZip(bytes: Uint8Array): ParsedImport {
@@ -241,10 +255,11 @@ function collapse(items: IncomingItem[]): IncomingItem[] {
 /** Picks the right parser from the file name and content. */
 export function parseImportFile(fileName: string, content: Uint8Array): ParsedImport {
   const name = fileName.toLowerCase();
-  if (name.endsWith('.zip') || (content[0] === 0x50 && content[1] === 0x4b)) return parseLetterboxdZip(content);
+  if (name.endsWith('.zip') || (content[0] === 0x50 && content[1] === 0x4b)) return parseZip(content);
 
   const text = decodeText(content);
   const trimmed = text.trimStart();
+  if (trimmed.startsWith('<') && looksLikeMolyXml(text)) return parseMolyFiles([text]);
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     return /"app"\s*:\s*"omnishelf"/.test(trimmed.slice(0, 200)) ? parseOmniShelfJson(text) : parseGenericFile(text, name);
   }

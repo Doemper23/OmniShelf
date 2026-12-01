@@ -81,6 +81,7 @@ export default function ImportExportScreen() {
               ))}
             </View>
           ) : null}
+          {preview.files ? <Text style={{ ...type.caption, color: p.textFaint }}>{t('io.readFiles', { files: preview.files })}</Text> : null}
           {preview.columns ? <Text style={{ ...type.caption, color: p.textFaint }}>{t('io.columnsUsed', { columns: preview.columns })}</Text> : null}
           {preview.warnings.map((w) => (
             <Text key={w} style={{ ...type.caption, color: p.warning }}>
