@@ -102,3 +102,23 @@ describe('wikidata resolver', () => {
     expect(out.results[0]).toMatchObject({ category: 'book', title: 'East of Eden', altTitle: 'Édentől keletre' });
   });
 });
+
+describe('wikidata works filter', () => {
+  it('restricts full-text search to creative-work classes', async () => {
+    const { WORKS_FILTER } = await import('@/lib/search/providers/wikidata');
+    expect(WORKS_FILTER.startsWith('haswbstatement:')).toBe(true);
+    for (const cls of ['Q8261', 'Q11424', 'Q5398426', 'Q7889', 'Q482994', 'Q1107']) expect(WORKS_FILTER).toContain(`P31=${cls}`);
+  });
+
+  it('keeps the search language through dedupe merges', () => {
+    const out = rankAndDedupe(
+      [
+        r({ provider: 'openlibrary', category: 'book', title: 'Foundation', year: 1951, coverUrl: 'c' }),
+        r({ provider: 'wikidata', category: 'book', title: 'Foundation', year: 1951, titles: { en: 'Foundation', hu: 'Alapítvány' }, titleLang: 'hu' }),
+      ],
+      ['Alapítvány', 'Foundation'],
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ provider: 'openlibrary', coverUrl: 'c', titleLang: 'hu', titles: { hu: 'Alapítvány' } });
+  });
+});

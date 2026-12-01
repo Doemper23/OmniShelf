@@ -52,3 +52,22 @@ describe('enrichment matching', () => {
     expect(needsEnrichment({ ...eden, coverUrl: 'x' })).toBe(false);
   });
 });
+
+describe('search-language titles and re-adding', () => {
+  it('shows an item under the language it was searched in, overriding the global setting', () => {
+    const foundation = { title: 'Foundation', titles: { en: 'Foundation', hu: 'Alapítvány', de: 'Foundation' }, titleLang: 'hu' };
+    expect(displayTitle(foundation, 'en')).toBe('Alapítvány');
+    expect(displayTitle({ ...foundation, titleLang: undefined }, 'en')).toBe('Foundation');
+    expect(secondaryTitle(foundation, 'en')).toBe('Foundation');
+  });
+
+  it('re-adding the same work fills in a missing cover instead of ignoring it', () => {
+    const { items } = reducers.add(
+      { items: { '1': { ...eden, coverUrl: undefined, titles: undefined } } },
+      { key: 'openlibrary:/works/X', provider: 'openlibrary', externalId: 'X', category: 'book', title: 'East of Eden', year: 1952, coverUrl: 'https://covers/x.jpg', details: { pages: 601 } },
+      'queue',
+    );
+    expect(Object.keys(items)).toEqual(['1']);
+    expect(items['1']).toMatchObject({ coverUrl: 'https://covers/x.jpg', details: { pages: 601 } });
+  });
+});

@@ -26,6 +26,8 @@ export interface ShelfState {
   setRating: (id: string, rating: number | undefined) => void;
   setNote: (id: string, note: string) => void;
   setTags: (id: string, tags: string[]) => void;
+  /** Show this item under its title in the given language (undefined = follow the global setting). */
+  setTitleLang: (id: string, lang: string | undefined) => void;
   /** Physical copy: owned flag and format. */
   setOwned: (id: string, owned: boolean, format?: PhysicalFormat) => void;
   setDetails: (id: string, details: MediaDetails) => void;
@@ -100,9 +102,19 @@ export const reducers = {
     // Language-independent: "Édentől keletre" and "East of Eden" (same category & year) are one item.
     const existing = findDuplicate(Object.values(state.items), { ...r, sourceKey: r.key });
     if (existing) {
-      const titles = mergeTitles(existing.titles, r.titles);
-      if (JSON.stringify(titles) === JSON.stringify(existing.titles)) return { items: state.items, item: existing };
-      const item = { ...existing, titles, updatedAt: now };
+      // Same work again (any language): fill in what the earlier copy was missing,
+      // e.g. a cover that a catalogue could not provide at the time.
+      const merged: ShelfItem = {
+        ...existing,
+        titles: mergeTitles(existing.titles, r.titles),
+        titleLang: existing.titleLang ?? r.titleLang,
+        coverUrl: existing.coverUrl ?? r.coverUrl,
+        creator: existing.creator ?? r.creator,
+        year: existing.year ?? r.year,
+        details: existing.details || r.details ? { ...r.details, ...existing.details } : undefined,
+      };
+      if (JSON.stringify(merged) === JSON.stringify(existing)) return { items: state.items, item: existing };
+      const item = { ...merged, updatedAt: now };
       return { items: { ...state.items, [item.id]: item }, item };
     }
     const base: ShelfItem = {
@@ -112,6 +124,7 @@ export const reducers = {
       title: r.title,
       altTitle: r.altTitle,
       titles: r.titles,
+      titleLang: r.titleLang,
       year: r.year,
       creator: r.creator,
       coverUrl: r.coverUrl,
@@ -289,6 +302,7 @@ export const useShelf = create<ShelfState>()(
             updatedAt: Date.now(),
           })),
         ),
+      setTitleLang: (id, lang) => set((s) => patchItem(s, id, (i) => ({ ...i, titleLang: lang, updatedAt: Date.now() }))),
       setOwned: (id, owned, format) =>
         set((s) =>
           patchItem(s, id, (i) => ({ ...i, owned: owned || undefined, format: format ?? i.format, updatedAt: Date.now() })),

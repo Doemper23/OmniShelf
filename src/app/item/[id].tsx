@@ -16,7 +16,7 @@ import { limitFor } from '@/lib/monetization';
 import { formatOf, formatsFor } from '@/lib/physical';
 import { useTitleLanguage } from '@/store/settings';
 import { allTags, topListId, TOP_LIST_SIZE, useShelf } from '@/store/shelf';
-import { radius, space, type, useTheme, webOnly } from '@/theme';
+import { hairline, radius, space, type, useTheme, webOnly } from '@/theme';
 import { MediaDetails, ShelfItem, STATUSES, Status } from '@/types';
 
 export default function ItemScreen() {
@@ -78,12 +78,23 @@ export default function ItemScreen() {
           <Text style={{ ...type.overline, color: p.textMuted }}>{[categoryLabel(item.category), item.year].filter(Boolean).join(' · ')}</Text>
         </View>
         <Text style={{ ...type.title, fontSize: 26, color: p.text }}>{title}</Text>
-        {variants.map((l) => (
-          <Text key={l.code} style={{ ...type.body, color: p.textMuted }}>
-            <Text style={{ ...type.caption, color: p.textFaint }}>{l.code.toUpperCase()} </Text>
-            {item.titles![l.code]}
-          </Text>
-        ))}
+        {variants.length ? (
+          // Other known titles; tapping one shows the item under that title from now on.
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5), marginTop: space(1) }}>
+            {variants.map((l) => (
+              <Pressable
+                key={l.code}
+                onPress={() => store.setTitleLang(item.id, l.code)}
+                accessibilityRole="button"
+                accessibilityLabel={`${l.name}: ${item.titles![l.code]}`}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space(2.5), paddingVertical: space(1), borderRadius: radius.pill, borderWidth: hairline * 2, borderColor: p.border, opacity: pressed ? 0.6 : 1 })}
+              >
+                <Text style={{ ...type.caption, color: p.textFaint }}>{l.code.toUpperCase()}</Text>
+                <Text style={{ ...type.label, color: p.textMuted }}>{item.titles![l.code]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {item.creator ? <Text style={{ ...type.body, color: p.textMuted }}>{item.creator}</Text> : null}
       </View>
 

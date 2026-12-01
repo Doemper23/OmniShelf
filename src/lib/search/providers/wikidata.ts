@@ -55,6 +55,26 @@ interface EntitiesResponse {
   entities?: Record<string, Entity>;
 }
 
+/**
+ * CirrusSearch filter limiting full-text search to the media classes above, so that a
+ * title that is also a common word ("Alapítvány" = foundation) is not crowded out by
+ * organisations, places or people.
+ */
+export const WORKS_FILTER = `haswbstatement:${Object.keys(CLASS_TO_CATEGORY).map((c) => `P31=${c}`).join('|')}`;
+
+async function searchWorks(text: string, limit: number, signal?: AbortSignal): Promise<string[]> {
+  const run = async (srsearch: string) => {
+    const r = await fetchJson<SearchResponse>(
+      `${API}?action=query&list=search&srsearch=${q(srsearch)}&srnamespace=0&srlimit=${limit}&format=json&origin=*`,
+      { signal },
+    );
+    return (r.query?.search ?? []).map((s) => s.title).filter((t) => /^Q\d+$/.test(t));
+  };
+  const ids = await run(`${text} ${WORKS_FILTER}`);
+  // Very new entries may not be indexed with statements yet: fall back to a plain search.
+  return ids.length ? ids : run(text);
+}
+
 export interface WikidataResolution {
   /** Canonical English titles that differ from the query, most relevant first. */
   englishTitles: string[];
@@ -109,11 +129,7 @@ export async function resolveWithWikidata(
   userLang: string,
   signal?: AbortSignal,
 ): Promise<WikidataResolution> {
-  const search = await fetchJson<SearchResponse>(
-    `${API}?action=query&list=search&srsearch=${q(query)}&srnamespace=0&srlimit=10&format=json&origin=*`,
-    { signal },
-  );
-  const ids = (search.query?.search ?? []).map((s) => s.title).filter((t) => /^Q\d+$/.test(t));
+  const ids = await searchWorks(query, 10, signal);
   if (!ids.length) return { englishTitles: [], results: [] };
 
   // All languages: the query may be in any of them, regardless of the device locale.
@@ -143,6 +159,8 @@ export async function resolveWithWikidata(
       title,
       altTitle: local && local !== title ? local : undefined,
       titles: pickTitles(e, [userLang, ...(matched ? [matched.lang] : [])]),
+      // The user typed a title in this language: show the work under that title.
+      titleLang: matched?.lang,
       year: claimYear(e),
       popularity: 0.3,
     });
@@ -159,11 +177,7 @@ export async function fetchTitleVariants(
   item: { title: string; category: Category; year?: number },
   signal?: AbortSignal,
 ): Promise<TitleMap | undefined> {
-  const search = await fetchJson<SearchResponse>(
-    `${API}?action=query&list=search&srsearch=${q(item.title)}&srnamespace=0&srlimit=6&format=json&origin=*`,
-    { signal },
-  );
-  const ids = (search.query?.search ?? []).map((s) => s.title).filter((t) => /^Q\d+$/.test(t));
+  const ids = await searchWorks(item.title, 6, signal);
   if (!ids.length) return undefined;
   const data = await fetchJson<EntitiesResponse>(
     `${API}?action=wbgetentities&ids=${ids.join('|')}&props=labels|claims&languages=${TITLE_LANGUAGE_CODES.join('|')}&format=json&origin=*`,

@@ -88,6 +88,8 @@ export interface SearchResult {
   altTitle?: string;
   /** Title variants by language code (from Wikidata), e.g. { en: 'East of Eden', hu: 'Édentől keletre' }. */
   titles?: Record<string, string>;
+  /** Language of the title the user searched with; shown in preference to the global setting. */
+  titleLang?: string;
   year?: number;
   creator?: string;
   coverUrl?: string;
@@ -113,6 +115,8 @@ export interface ShelfItem {
   title: string;
   altTitle?: string;
   titles?: Record<string, string>;
+  /** Per-item display language (the language it was searched or chosen in). */
+  titleLang?: string;
   year?: number;
   creator?: string;
   coverUrl?: string;

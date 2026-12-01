@@ -48,8 +48,9 @@ export function SearchResults({ query, results, loading, interpretedAs, failures
   const select = (r: SearchResult, status: Status) => {
     const existing = findDuplicate(all, { ...r, sourceKey: r.key });
     const store = useShelf.getState();
+    // For an item already in the library this also fills in a missing cover or details.
+    store.addFromResult(r, status);
     if (existing) store.setStatus(existing.id, status);
-    else store.addFromResult(r, status);
     haptic();
     track('item_added', { category: r.category, status, source: r.provider });
     onAdded(t('home.added', { title: displayTitle(r, lang), status: statusLabel(status, r.category) }));

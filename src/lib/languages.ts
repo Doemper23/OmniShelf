@@ -27,11 +27,12 @@ interface Titled {
   title: string;
   altTitle?: string;
   titles?: TitleMap;
+  titleLang?: string;
 }
 
 /** Title in the preferred language, falling back to the canonical (English/catalogue) title. */
 export function displayTitle(item: Titled, lang: string): string {
-  return item.titles?.[lang] ?? item.title;
+  return (item.titleLang ? item.titles?.[item.titleLang] : undefined) ?? item.titles?.[lang] ?? item.title;
 }
 
 /** A secondary title worth showing under the main one (e.g. the English one when displaying Hungarian). */

@@ -40,6 +40,7 @@ function better(a: SearchResult, b: SearchResult): SearchResult {
     coverUrl: winner.coverUrl ?? loser.coverUrl,
     altTitle: winner.altTitle ?? loser.altTitle,
     titles: mergeTitles(winner.titles, loser.titles),
+    titleLang: winner.titleLang ?? loser.titleLang,
     score: Math.max(winner.score ?? 0, loser.score ?? 0),
   };
 }
