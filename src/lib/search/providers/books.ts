@@ -166,3 +166,24 @@ export async function findGoogleBooksCover(
   }
   return undefined;
 }
+
+/**
+ * Every cover Open Library has for this book under any known title (and its ISBN), for the user to choose from.
+ * Different editions have different covers: the picker lets the user take the one that matches their copy.
+ */
+export async function listBookCovers(
+  item: { creator?: string; isbn?: string },
+  titles: string[],
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
+  const found = new Map<string, SearchResult>();
+  const add = (docs: SearchResult[]) => docs.forEach((d) => d.coverUrl && !found.has(d.coverUrl) && found.set(d.coverUrl, d));
+  if (item.isbn) add(await searchOpenLibraryBy({ q: `isbn:${item.isbn}` }, signal).catch(() => []));
+  for (const title of titles.slice(0, 4)) {
+    // With the author first (precise), then by title alone (finds translations filed without the author).
+    if (item.creator) add(await searchOpenLibraryBy({ title, author: item.creator }, signal).catch(() => []));
+    add(await searchOpenLibraryBy({ title }, signal).catch(() => []));
+    if (found.size >= 12) break;
+  }
+  return [...found.values()].slice(0, 12);
+}

@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { CoverPanel } from '@/components/CoverPanel';
 import { DetailTabBar } from '@/components/DetailTabBar';
 import { Artwork } from '@/components/Artwork';
 import { CategoryDot } from '@/components/Media';
@@ -136,6 +137,10 @@ export default function ItemScreen() {
       </Block>
 
       {item.category === 'tv' ? <EpisodesBlock item={item} /> : null}
+
+      <Block title={t('cover.title')}>
+        <CoverPanel item={item} />
+      </Block>
       {item.category !== 'tv' && item.progress && (item.status === 'in_progress' || item.status === 'dropped') ? <ProgressEditor item={item} /> : null}
 
       <Block title={t('item.rating')}>

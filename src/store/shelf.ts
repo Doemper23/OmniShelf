@@ -31,6 +31,11 @@ export interface ShelfState {
   /** Stores a series' episode list (undefined = none found; remembered so we do not hammer the catalogue). */
   setEpisodes: (id: string, episodes: Episode[] | undefined, status?: string) => void;
   markEpisodes: (id: string, keys: string[], seen: boolean) => void;
+  /** A cover picked by the user (kept for good), or undefined to go back to the automatic one. */
+  setCover: (id: string, url: string | undefined) => void;
+  /** The user confirmed which work this is (from the review list): takes over its data, keeps status, rating and notes. */
+  applyMatch: (id: string, r: SearchResult) => void;
+  dismissReview: (id: string) => void;
   setRating: (id: string, rating: number | undefined) => void;
   setNote: (id: string, note: string) => void;
   setTags: (id: string, tags: string[]) => void;
@@ -310,6 +315,36 @@ export const useShelf = create<ShelfState>()(
             return status === 'completed' && next.episodes ? { ...next, seenEpisodes: next.episodes.map(epKey) } : next;
           }),
         ),
+
+      setCover: (id, url) =>
+        set((s) =>
+          patchItem(s, id, (i) =>
+            url
+              ? { ...i, coverUrl: url, coverManual: true, updatedAt: Date.now() }
+              : // Back to automatic: forget the cover and let the lookup run again.
+                { ...i, coverUrl: undefined, coverManual: undefined, enrichedAt: undefined, enrichVer: undefined, updatedAt: Date.now() },
+          ),
+        ),
+
+      applyMatch: (id, r) =>
+        set((s) =>
+          patchItem(s, id, (i) => ({
+            ...i,
+            sourceKey: r.key,
+            coverUrl: i.coverManual ? i.coverUrl : (r.coverUrl ?? i.coverUrl),
+            titles: mergeTitles(i.titles, r.titles),
+            originalTitle: i.originalTitle ?? r.originalTitle,
+            creator: i.creator ?? r.creator,
+            year: i.year ?? r.year,
+            details: i.details || r.details ? { ...r.details, ...i.details } : undefined,
+            reviewDone: true,
+            enrichedAt: undefined,
+            enrichVer: undefined,
+            updatedAt: Date.now(),
+          })),
+        ),
+
+      dismissReview: (id) => set((s) => patchItem(s, id, (i) => ({ ...i, reviewDone: true, updatedAt: Date.now() }))),
 
       setEpisodes: (id, episodes, status) =>
         set((s) =>

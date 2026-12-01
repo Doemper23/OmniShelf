@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { MediaCard, MediaRow } from '@/components/Media';
@@ -6,6 +6,7 @@ import { Chip, ChipRow, EmptyState, Icon } from '@/components/ui';
 import { categoryLabel, statusLabel, t, TKey } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
 import { useSettings, useTitlePrefs } from '@/store/settings';
+import { needsReview } from '@/lib/review';
 import { allTags, useShelf } from '@/store/shelf';
 import { radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, Category, ShelfItem, Status, statusesFor } from '@/types';
@@ -46,6 +47,7 @@ export default function LibraryScreen() {
   }
 
   // Tags are shown for the open category only.
+  const reviewCount = useMemo(() => Object.values(items).filter(needsReview).length, [items]);
   const tags = useMemo(() => allTags(Object.fromEntries(Object.entries(items).filter(([, i]) => i.category === category))), [items, category]);
   const list = useMemo(() => {
     const filtered = Object.values(items).filter(
@@ -91,6 +93,11 @@ export default function LibraryScreen() {
           />
         ))}
       </ChipRow>
+      {reviewCount ? (
+        <ChipRow>
+          <Chip icon="alert-circle-outline" label={t('review.count', { count: reviewCount })} onPress={() => router.push('/review')} />
+        </ChipRow>
+      ) : null}
       {tags.length ? (
         <ChipRow>
           {tags.map(({ tag: tg, count }) => (

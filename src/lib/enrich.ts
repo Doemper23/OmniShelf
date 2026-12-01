@@ -85,7 +85,7 @@ async function enrichOne(item: ShelfItem) {
 
   // A speculative ISBN link that leads nowhere is replaced.
   let hasCover = !!item.coverUrl;
-  if (hasCover && isSpeculativeCover(item.coverUrl) && !(await coverResolves(item.coverUrl!))) {
+  if (hasCover && !item.coverManual && isSpeculativeCover(item.coverUrl) && !(await coverResolves(item.coverUrl!))) {
     hasCover = false;
     patch.replaceCover = true;
   }

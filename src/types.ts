@@ -141,6 +141,10 @@ export interface ShelfItem {
   year?: number;
   creator?: string;
   coverUrl?: string;
+  /** The cover was chosen by the user: automatic lookups never replace it. */
+  coverManual?: boolean;
+  /** The user checked (or skipped) the automatic match in the review list. */
+  reviewDone?: boolean;
   details?: MediaDetails;
   detailsFetchedAt?: number;
   /** Series: the episode list and which episodes have been watched (keys "season:number"). */

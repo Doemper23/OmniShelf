@@ -47,6 +47,14 @@ Wikipedia infobox images were evaluated and rejected: they are non-free files an
 
 > The iTunes, Deezer, Steam and Google Books (last-resort book covers, good with local editions) sources are **unofficial / non-commercial-use** fallbacks. Replace them with licensed sources (IGDB partnership, TMDB commercial licence, a music metadata licence) before monetising.
 
+### Covers you can fix yourself, and the review list
+
+No automatic lookup is perfect (a Hungarian edition has no international record), so every item has **Change cover**:
+pick any edition Open Library knows, upload an image from the device (shrunk to ~420 px and stored in the item, so it
+syncs), or paste an https image address. A chosen cover is never replaced automatically; *Back to automatic* undoes it.
+Items the lookup could not identify at all appear under **To review** (banner in the Library, link after an import):
+pick the right match, search by hand or type an ISBN.
+
 ### Shared catalogue (`catalog` Edge Function)
 
 Nobody has to refresh anything. Title variants (Wikidata), book covers (Open Library, then Google Books) and series

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Button, Card, Muted } from '@/components/ui';
@@ -7,6 +8,7 @@ import { runEnrichment, useEnrichment } from '@/lib/enrich';
 import { buildCsv, buildJsonBackup, exportFileName } from '@/lib/io/exporters';
 import { pickImportFile, saveExport } from '@/lib/io/files';
 import { ImportError, ParsedImport, parseImportFile } from '@/lib/io/importers';
+import { needsReview } from '@/lib/review';
 import { ImportSummary, useShelf } from '@/store/shelf';
 import { space, type, useTheme } from '@/theme';
 
@@ -18,6 +20,7 @@ export default function ImportExportScreen() {
   const [result, setResult] = useState<ImportSummary | null>(null);
   const enrichment = useEnrichment();
   const itemCount = useShelf((s) => Object.keys(s.items).length);
+  const reviewCount = useShelf((s) => Object.values(s.items).filter(needsReview).length);
 
   const choose = async () => {
     setError(null);
@@ -94,6 +97,7 @@ export default function ImportExportScreen() {
       ) : null}
 
       {result ? <Text style={{ ...type.label, color: p.success }}>✓ {t('io.result', { ...result })}</Text> : null}
+      {!enrichment.running && reviewCount ? <Button label={t('review.count', { count: reviewCount })} icon="alert-circle-outline" variant="secondary" small onPress={() => router.push('/review')} /> : null}
       {enrichment.running ? <Muted style={{ fontSize: 13 }}>{t('io.enriching', { done: enrichment.done, total: enrichment.total })}</Muted> : null}
 
       <Text style={{ ...type.overline, color: p.textMuted, marginTop: space(6) }}>{t('io.export')}</Text>
