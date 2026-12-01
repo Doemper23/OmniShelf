@@ -5,4 +5,4 @@ export const policyReady = !!(OPERATOR_NAME && CONTACT_EMAIL);
 
 /** Public address of the policy (store listings need one). Web builds serve it from their own origin. */
 export const PRIVACY_POLICY_URL = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL ?? 'https://omnishelf.pages.dev/privacy-policy';
-export const POLICY_UPDATED = '1 December 2026';
+export const POLICY_UPDATED = '2026. december 2.';

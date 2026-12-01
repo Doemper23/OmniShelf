@@ -8,7 +8,7 @@ import { DetailTabBar } from '@/components/DetailTabBar';
 import { Artwork } from '@/components/Artwork';
 import { CategoryDot } from '@/components/Media';
 import { Button, Chip, Icon, Input, ProgressBar, Segmented, Stars } from '@/components/ui';
-import { categoryLabel, formatDate, statusLabel, t, TKey } from '@/i18n';
+import { airingLabel, categoryLabel, formatDate, statusLabel, t, TKey } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { confirmAction } from '@/lib/confirm';
 import { fetchDetails, formatDuration } from '@/lib/details';
@@ -304,7 +304,7 @@ function ProgressEditor({ item }: { item: ShelfItem }) {
 function StepBtn({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => void }) {
   const p = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityLabel={icon === 'add' ? 'Increase' : 'Decrease'} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+    <Pressable onPress={onPress} accessibilityLabel={icon === 'add' ? t('a11y.increase') : t('a11y.decrease')} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: p.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
       <Icon name={icon} size={20} />
     </Pressable>
   );
@@ -402,7 +402,7 @@ function Details({ details, loading }: { details?: MediaDetails; loading: boolea
     [t('item.details.runtime'), d.runtimeMinutes ? t('item.details.runtimeValue', { count: d.runtimeMinutes }) : undefined],
     [t('item.details.seasons'), d.seasons?.toString()],
     [t('item.details.episodes'), d.episodes?.toString()],
-    [t('item.details.airing'), d.airingStatus],
+    [t('item.details.airing'), airingLabel(d.airingStatus)],
     [t('item.details.pages'), d.pages?.toString()],
     [t('item.details.chapters'), d.chapters?.toString()],
     [t('item.details.volumes'), d.volumes?.toString()],

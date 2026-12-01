@@ -74,7 +74,7 @@ export default function HomeScreen() {
             accessibilityLabel={t('home.searchPlaceholder')}
             right={
               query ? (
-                <Pressable onPress={() => setQuery('')} accessibilityLabel="Clear search" hitSlop={10}>
+                <Pressable onPress={() => setQuery('')} accessibilityLabel={t('a11y.clearSearch')} hitSlop={10}>
                   <Icon name="close-circle" size={18} color={p.textFaint} />
                 </Pressable>
               ) : undefined
@@ -219,7 +219,7 @@ function ContinueCard({ item }: { item: ShelfItem }) {
           {pr ? (
             <Pressable
               onPress={() => setProgress(item.id, pr.current + step)}
-              accessibilityLabel="Increase progress"
+              accessibilityLabel={t('a11y.increaseProgress')}
               hitSlop={8}
               style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center' }}
             >

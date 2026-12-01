@@ -2,20 +2,21 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { setLocale, t } from '@/i18n';
+import { DEFAULT_LOCALE, setLocale, t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { DEMO, demoSeed, demoSeedNeeded } from '@/lib/demo';
 import { runEnrichment } from '@/lib/enrich';
 import { refreshEntitlements } from '@/lib/monetization';
 import { startSync } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
-import { useSettings } from '@/store/settings';
+import { UI_LANGUAGES, useSettings } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { useTheme } from '@/theme';
 
 export default function RootLayout() {
   const p = useTheme();
-  const uiLanguage = useSettings((s) => s.uiLanguage);
+  const saved = useSettings((s) => s.uiLanguage);
+  const uiLanguage = UI_LANGUAGES.some((l) => l.code === saved) ? saved : DEFAULT_LOCALE;
   // Idempotent global switch; the keyed tree below remounts so every screen re-reads its strings.
   setLocale(uiLanguage);
 

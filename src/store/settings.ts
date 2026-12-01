@@ -31,10 +31,8 @@ interface SettingsState {
 }
 
 /** Languages the interface is available in. */
-export const UI_LANGUAGES = [
-  { code: 'hu', name: 'Magyar' },
-  { code: 'en', name: 'English' },
-];
+/** The app is Hungarian-only for now; add `{ code: 'en', name: 'English' }` here to offer English (the dictionary exists). */
+export const UI_LANGUAGES = [{ code: 'hu', name: 'Magyar' }];
 
 export const useSettings = create<SettingsState>()(
   persist(

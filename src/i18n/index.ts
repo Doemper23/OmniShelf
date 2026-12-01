@@ -40,6 +40,21 @@ export const categoryLabel = (c: Category, plural = false) => t(`category.${c}.$
 export const statusLabel = (s: Status, c?: Category) =>
   c && (s === 'completed' || s === 'in_progress') ? t(`verb.${s}.${c}` as TKey) : t(`status.${s}` as TKey);
 
+const AIRING: Record<string, TKey> = {
+  running: 'airing.running',
+  ended: 'airing.ended',
+  'to be determined': 'airing.tbd',
+  'in development': 'airing.development',
+  releasing: 'airing.releasing',
+  finished: 'airing.finished',
+  'not yet released': 'airing.notYet',
+  cancelled: 'airing.cancelled',
+  canceled: 'airing.cancelled',
+  hiatus: 'airing.hiatus',
+};
+/** Catalogues report the airing status in English; show it in the app language. */
+export const airingLabel = (status?: string) => (status ? (AIRING[status.trim().toLowerCase()] ? t(AIRING[status.trim().toLowerCase()]) : status) : undefined);
+
 export function formatDate(ts: number) {
   return new Date(ts).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }

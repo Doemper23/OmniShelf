@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { setLocale, t } from '@/i18n';
+import { airingLabel, setLocale, t } from '@/i18n';
 import { computeStats } from '@/lib/stats';
 import { furtherStatus, migrateShelf, reducers, TOP_LIST_SIZE, withStatus } from '@/store/shelf';
 import { SearchResult, ShelfItem, statusesFor } from '@/types';
@@ -135,6 +135,15 @@ describe('migration to per-category titles', () => {
     expect(out.items.a.updatedAt).toBeGreaterThan(1);
     const kept = migrateShelf({ items: { a: { ...result(1), id: 'a', status: 'queue', addedAt: 1, updatedAt: 1, titleLang: 'hu' } as never } }, 4);
     expect(kept.items.a.titleLang).toBe('hu');
+  });
+});
+
+describe('airing status', () => {
+  it('is shown in Hungarian, unknown values pass through', () => {
+    expect(airingLabel('Running')).toBe('Fut');
+    expect(airingLabel('To Be Determined')).toBe('Még nem eldöntött');
+    expect(airingLabel('Something new')).toBe('Something new');
+    expect(airingLabel(undefined)).toBeUndefined();
   });
 });
 

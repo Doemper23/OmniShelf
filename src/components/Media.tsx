@@ -145,7 +145,7 @@ export function QuickAdd({ category, current, onSelect }: { category: Category; 
         </Pressable>
         <Pressable
           onPress={() => setOpen((o) => !o)}
-          accessibilityLabel="More statuses"
+          accessibilityLabel={t('a11y.moreStatuses')}
           style={({ pressed }) => ({ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: hairline * 2, borderColor: p.border, transform: [{ scale: pressed ? 0.95 : 1 }] })}
         >
           <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={15} color={p.text} />

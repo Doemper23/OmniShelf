@@ -80,8 +80,8 @@ export default function ListScreen() {
               prefix={isTop ? <Text style={{ ...type.title, width: 28, textAlign: 'center', color: i < 3 ? p.accent : p.textFaint }}>{i + 1}</Text> : undefined}
               right={
                 <View style={{ flexDirection: 'row' }}>
-                  <IconBtn name="chevron-up" label="Move up" disabled={i === 0} onPress={() => moveInList(list.id, item.id, -1)} />
-                  <IconBtn name="chevron-down" label="Move down" disabled={i === members.length - 1} onPress={() => moveInList(list.id, item.id, 1)} />
+                  <IconBtn name="chevron-up" label={t('a11y.moveUp')} disabled={i === 0} onPress={() => moveInList(list.id, item.id, -1)} />
+                  <IconBtn name="chevron-down" label={t('a11y.moveDown')} disabled={i === members.length - 1} onPress={() => moveInList(list.id, item.id, 1)} />
                   <IconBtn name="close" label={t('common.remove')} onPress={() => removeFromList(list.id, item.id)} />
                 </View>
               }

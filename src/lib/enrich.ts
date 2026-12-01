@@ -8,6 +8,7 @@ import { resolveCover } from './covers';
 import { ENRICH_VERSION } from './enrichVersion';
 import { searchGames } from './search/providers/games';
 import { searchScreen } from './search/providers/screen';
+import { catalogResolve } from './search/providers/catalog';
 import { fetchTitleVariants } from './search/providers/wikidata';
 import { normalizeTitle, titleSimilarity } from './text';
 
@@ -82,8 +83,37 @@ async function coverResolves(url: string): Promise<boolean> {
 async function enrichOne(item: ShelfItem) {
   const patch: Parameters<ReturnType<typeof useShelf.getState>['enrich']>[1] = {};
 
-  // 1. Title variants first: with the English / original title the catalogues find far more.
-  if (!hasVariants(item)) {
+  // A speculative ISBN link that leads nowhere is replaced.
+  let hasCover = !!item.coverUrl;
+  if (hasCover && isSpeculativeCover(item.coverUrl) && !(await coverResolves(item.coverUrl!))) {
+    hasCover = false;
+    patch.replaceCover = true;
+  }
+  const printed = item.category === 'book' || item.category === 'comic';
+
+  // 1. Our shared server-side catalogue first: title variants and, for books, the cover (cached for everybody).
+  const needVariants = !hasVariants(item);
+  const server =
+    needVariants || (!hasCover && printed)
+      ? await catalogResolve({
+          category: item.category,
+          title: item.title,
+          titles: candidateTitles(item),
+          creator: item.creator,
+          year: item.year,
+          isbn: item.details?.isbn,
+          variants: needVariants,
+          cover: !hasCover && printed,
+        })
+      : undefined;
+  if (server?.titles) Object.assign(patch, { titles: server.titles, originalTitle: server.originalTitle });
+  if (server?.coverUrl) {
+    Object.assign(patch, { coverUrl: server.coverUrl, creator: server.creator, year: server.year });
+    hasCover = true;
+  }
+
+  // 2. Without the server (offline demo, outage): ask the public catalogues directly.
+  if (needVariants && !server) {
     try {
       const found = await fetchTitleVariants(item);
       if (found) Object.assign(patch, { titles: found.titles, originalTitle: found.originalTitle });
@@ -91,24 +121,17 @@ async function enrichOne(item: ShelfItem) {
       // retried later
     }
   }
-  const known = { ...item, titles: { ...(item.titles ?? {}), ...(patch.titles ?? {}) }, originalTitle: item.originalTitle ?? patch.originalTitle };
-  const titles = candidateTitles(known);
-
-  // 2. Cover. A speculative ISBN link that leads nowhere is replaced.
-  let hasCover = !!item.coverUrl;
-  if (hasCover && isSpeculativeCover(item.coverUrl) && !(await coverResolves(item.coverUrl!))) {
-    hasCover = false;
-    patch.replaceCover = true;
-  }
   if (!hasCover) {
-    const found = await findCover(known, titles);
+    const known = { ...item, titles: { ...(item.titles ?? {}), ...(patch.titles ?? {}) }, originalTitle: item.originalTitle ?? patch.originalTitle };
+    // The server already searched the book catalogues: only comics may still have art at AniList.
+    const found = await findCover(known, candidateTitles(known), !!server && printed);
     if (found) Object.assign(patch, { coverUrl: found.coverUrl, creator: found.creator, year: found.year });
   }
   // Marks enrichedAt even when nothing was found, so we do not retry immediately.
   useShelf.getState().enrich(item.id, patch);
 }
 
-async function findCover(item: ShelfItem, titles: string[]): Promise<{ coverUrl?: string; creator?: string; year?: number } | undefined> {
+async function findCover(item: ShelfItem, titles: string[], serverSearchedBooks = false): Promise<{ coverUrl?: string; creator?: string; year?: number } | undefined> {
   if (item.category === 'book' || item.category === 'comic') {
     // Manga first for comics, then Open Library for everything printed.
     if (item.category === 'comic') {
@@ -121,6 +144,7 @@ async function findCover(item: ShelfItem, titles: string[]): Promise<{ coverUrl?
         }
       }
     }
+    if (serverSearchedBooks) return undefined;
     try {
       const m = await findBookCover({ title: item.title, creator: item.creator, isbn: item.details?.isbn }, titles);
       if (m?.coverUrl) return { coverUrl: m.coverUrl, creator: m.creator, year: m.year };

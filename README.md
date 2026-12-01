@@ -47,6 +47,15 @@ Wikipedia infobox images were evaluated and rejected: they are non-free files an
 
 > The iTunes, Deezer, Steam and Google Books (last-resort book covers, good with local editions) sources are **unofficial / non-commercial-use** fallbacks. Replace them with licensed sources (IGDB partnership, TMDB commercial licence, a music metadata licence) before monetising.
 
+### Shared catalogue (`catalog` Edge Function)
+
+Nobody has to refresh anything. Title variants (Wikidata), book covers (Open Library, then Google Books) and series
+episode lists (TVmaze) are fetched **once on the server** and cached for every user (`api_cache`, `catalog_shows`).
+Running series are refreshed every ~12 h by a `pg_cron` job (`catalog-refresh`, every 6 hours, only rows that are
+due and still followed); finished shows rarely. Clients call `catalog` first and fall back to the public catalogues
+directly when the backend is unavailable. The function sends a `User-Agent` identifying the app. Google Books answers
+HTTP 429 without an API key: add a key as an Edge Function secret before relying on it.
+
 Keyed catalogues go through the `media-proxy` Edge Function, which does three things:
 - keeps the keys out of the app bundle;
 - caches responses in `api_cache` for all users (24 h for searches, 7 days for details), which keeps us inside rate limits;

@@ -29,7 +29,7 @@ export interface ShelfState {
   setStatus: (id: string, status: Status) => void;
   setProgress: (id: string, current: number, total?: number) => void;
   /** Stores a series' episode list (undefined = none found; remembered so we do not hammer the catalogue). */
-  setEpisodes: (id: string, episodes: Episode[] | undefined) => void;
+  setEpisodes: (id: string, episodes: Episode[] | undefined, status?: string) => void;
   markEpisodes: (id: string, keys: string[], seen: boolean) => void;
   setRating: (id: string, rating: number | undefined) => void;
   setNote: (id: string, note: string) => void;
@@ -311,14 +311,14 @@ export const useShelf = create<ShelfState>()(
           }),
         ),
 
-      setEpisodes: (id, episodes) =>
+      setEpisodes: (id, episodes, status) =>
         set((s) =>
           patchItem(s, id, (i) => {
             if (!episodes?.length) return { ...i, episodesFetchedAt: Date.now() };
             // A manual "episode 5" counter from before becomes "the first 5 episodes are watched".
             const sorted = [...episodes].sort((a, b) => a.season - b.season || a.number - b.number);
             const seed = !i.seenEpisodes && i.progress?.unit === 'episode' && i.progress.current > 0 ? sorted.slice(0, i.progress.current).map(epKey) : i.seenEpisodes;
-            return syncEpisodeProgress({ ...i, episodes, episodesFetchedAt: Date.now(), seenEpisodes: seed });
+            return syncEpisodeProgress({ ...i, episodes, episodesFetchedAt: Date.now(), seenEpisodes: seed, details: status ? { ...i.details, airingStatus: status } : i.details });
           }),
         ),
 

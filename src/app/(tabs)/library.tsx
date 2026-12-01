@@ -103,7 +103,7 @@ export default function LibraryScreen() {
           onPress={() => setSort(SORTS[(SORTS.indexOf(sort) + 1) % SORTS.length])}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space(1.5), flex: 1 }}
           accessibilityRole="button"
-          accessibilityLabel="Change sort order"
+          accessibilityLabel={t('a11y.changeSort')}
         >
           <Icon name="swap-vertical" size={16} color={p.textMuted} />
           <Text style={{ ...type.label, color: p.textMuted }}>{t(`library.sort.${sort}` as TKey)}</Text>

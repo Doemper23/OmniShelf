@@ -4,75 +4,75 @@ export interface PolicySection {
   bullets?: string[];
 }
 
-/** Privacy policy text. `{operator}` and `{email}` are filled in from the build configuration. */
+/** Adatvédelmi tájékoztató. A `{operator}` és `{email}` a build beállításaiból töltődik ki. Jogász általi átnézés kell az éles indulás előtt. */
 export const PRIVACY_POLICY: PolicySection[] = [
   {
-    heading: 'Who is responsible',
-    paragraphs: ['OmniShelf is operated by {operator} (the "controller"). Questions and requests about your data: {email}.'],
+    heading: 'Ki az adatkezelő',
+    paragraphs: ['Az OmniShelf üzemeltetője {operator} (az „adatkezelő”). Az adataiddal kapcsolatos kérdéseket és kéréseket ide küldheted: {email}.'],
   },
   {
-    heading: 'What we process',
+    heading: 'Milyen adatot kezelünk',
     bullets: [
-      'Account: your email address, your password (stored only as a salted hash by our authentication provider), your name and, if you add them, a username and a short bio. If you sign in with Google or Apple, we receive their identifier and the name and email they share.',
-      'Library: the titles you save and everything you add to them: category, status, progress, rating, notes, tags, lists, and whether you own a physical copy, with timestamps.',
-      'Technical data: your IP address and request details are processed by our hosting and backend providers to deliver the service and keep it secure.',
-      'Optional usage statistics: only if you switch them on in Profile → Privacy & data. A random install ID, event names such as "item added" and the platform. Never titles, notes, your email or your account ID.',
-      'Searches: the words you search for are sent to catalogue providers (see below) to find matches and covers.',
+      'Fiók: az e-mail-címed, a jelszavad (csak sózott lenyomatként tárolja a hitelesítési szolgáltatónk), a neved, valamint ha megadod, a felhasználóneved és egy rövid bemutatkozás. Ha Google- vagy Apple-fiókkal lépsz be, megkapjuk az azonosítódat, valamint az általuk megosztott nevet és e-mail-címet.',
+      'Könyvtár: a mentett címek és minden, amit hozzájuk adsz: kategória, állapot, haladás, megnézett epizódok, értékelés, jegyzet, címke, lista, és hogy megvan-e fizikai példányban, időbélyegekkel.',
+      'Technikai adatok: az IP-címedet és a kérések adatait a tárhely- és háttérszolgáltatóink dolgozzák fel a szolgáltatás nyújtásához és biztonságához.',
+      'Önkéntes használati statisztika: csak akkor, ha a Profil → Adatvédelem és adatok oldalon bekapcsolod. Véletlenszerű telepítési azonosító, eseménynevek (például „tétel hozzáadva”) és a platform. Soha nem küldünk címeket, jegyzeteket, e-mail-címet vagy fiókazonosítót.',
+      'Keresések: a keresett szavak a katalógus-szolgáltatókhoz kerülnek, hogy találatokat és borítókat adjanak (lásd lent).',
     ],
   },
   {
-    heading: 'Why we process it, and on what basis',
+    heading: 'Miért és milyen jogalappal kezeljük',
     bullets: [
-      'To provide the app, keep your library and sync it across your devices: performance of our agreement with you (Art. 6(1)(b) GDPR).',
-      'To secure the service, prevent abuse and fix errors: our legitimate interests (Art. 6(1)(f) GDPR).',
-      'Usage statistics: your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time in the app.',
+      'Az alkalmazás működtetéséhez, a könyvtárad tárolásához és az eszközeid közötti szinkronhoz: a veled kötött szerződés teljesítése (GDPR 6. cikk (1) b)).',
+      'A szolgáltatás védelméhez, visszaélések megelőzéséhez és hibák javításához: jogos érdekünk (GDPR 6. cikk (1) f)).',
+      'A használati statisztikához: a hozzájárulásod (GDPR 6. cikk (1) a)), amelyet az alkalmazásban bármikor visszavonhatsz.',
     ],
-    paragraphs: ['We do not sell your data and we do not use it for advertising or profiling.'],
+    paragraphs: ['Az adataidat nem adjuk el, és nem használjuk reklámra vagy profilalkotásra.'],
   },
   {
-    heading: 'Who receives data',
+    heading: 'Kik kapnak adatot',
     bullets: [
-      'Supabase: database, authentication and server functions. Our project runs in the EU (Frankfurt).',
-      'Cloudflare: hosting and delivery of the web app.',
-      'Catalogue providers, used to find titles and cover art: TMDB, Twitch/IGDB, Steam, Apple (iTunes), Deezer, Open Library, AniList, TVmaze, MusicBrainz with the Cover Art Archive, and Wikimedia (Wikidata, Wikipedia). TMDB, IGDB, Steam, iTunes and Deezer are queried through our server, so they do not see your IP address; the others are contacted directly from your device. Cover images are loaded directly from the providers\' image servers.',
-      'Google or Apple, only if you choose to sign in with them.',
+      'Supabase: adatbázis, hitelesítés és szerverfüggvények. A projektünk az EU-ban (Frankfurt) fut.',
+      'Cloudflare: a webalkalmazás tárhelye és kiszolgálása.',
+      'Katalógus-szolgáltatók a címek és borítók megtalálásához: TMDB, Twitch/IGDB, Steam, Apple (iTunes), Deezer, Open Library, Google Books, AniList, TVmaze, MusicBrainz a Cover Art Archive-val, valamint a Wikimedia (Wikidata, Wikipedia). A TMDB, IGDB, Steam, iTunes, Deezer, valamint a címváltozatok, könyvborítók és sorozat-epizódlisták lekérdezése (Wikidata, Open Library, Google Books, TVmaze) a mi szerverünkön keresztül történik, ezért ezek nem látják az IP-címedet. A kereséseid egy része (Open Library, AniList, TVmaze, MusicBrainz, Wikimedia) közvetlenül az eszközödről indul. A borítóképeket a szolgáltatók képszerverei közvetlenül szolgálják ki.',
+      'Google vagy Apple, csak ha általuk választod a bejelentkezést.',
     ],
-    paragraphs: ['Our server keeps a shared cache of catalogue answers (for example "search text → results"). It is not linked to any user.'],
+    paragraphs: ['A szerverünk közös gyorsítótárat és sorozatkatalógust tart a katalógusok válaszairól (például „keresőszöveg → találatok”, „sorozat → epizódlista”). Ezek nincsenek felhasználóhoz kötve.'],
   },
   {
-    heading: 'Transfers outside the EU/EEA',
-    paragraphs: ['Some providers are based outside the EU/EEA. Where personal data is transferred there, we rely on the safeguards those providers offer, such as the EU standard contractual clauses.'],
+    heading: 'Az EU/EGT-n kívüli adattovábbítás',
+    paragraphs: ['Egyes szolgáltatók az EU/EGT-n kívül működnek. Ahol személyes adat kerül oda, ott a szolgáltatók által nyújtott garanciákra, például az EU általános szerződési feltételeire (SCC) támaszkodunk.'],
   },
   {
-    heading: 'How long we keep it',
+    heading: 'Meddig őrizzük',
     bullets: [
-      'Account and library: until you delete your account. In the app: Profile → Privacy & data → Delete my account. This removes your cloud data.',
-      'Data on your device: until you clear it (Privacy & data → Clear data on this device), sign out, or uninstall.',
-      'Cached catalogue answers: up to 30 days.',
+      'Fiók és könyvtár: a fiókod törléséig. Az alkalmazásban: Profil → Adatvédelem és adatok → Fiókom törlése. Ez a felhőben lévő adataidat eltávolítja.',
+      'Az eszközödön lévő adatok: amíg nem törlöd (Adatvédelem és adatok → Az eszközön lévő adatok törlése), nem jelentkezel ki, vagy nem távolítod el az alkalmazást.',
+      'Gyorsítótárazott katalógusválaszok: legfeljebb 30 napig; a követett sorozatok epizódlistáját addig frissítjük, amíg valaki követi őket.',
     ],
   },
   {
-    heading: 'Your rights',
+    heading: 'Jogaid',
     paragraphs: [
-      'You can ask for access to your data, correction, deletion, restriction of processing and a portable copy, and you can object to processing based on legitimate interests. You can withdraw consent at any time.',
-      'Most of this you can do yourself in the app: edit your profile, export everything (Profile → Import & export, as JSON or CSV), delete your account, and switch usage statistics off. For anything else write to {email}.',
-      'You also have the right to complain to the data protection authority in your country.',
+      'Kérhetsz hozzáférést az adataidhoz, helyesbítést, törlést, az adatkezelés korlátozását és hordozható másolatot, továbbá tiltakozhatsz a jogos érdeken alapuló adatkezelés ellen. A hozzájárulásodat bármikor visszavonhatod.',
+      'Ennek nagy részét magad is elvégezheted az alkalmazásban: szerkesztheted a profilodat, mindent exportálhatsz (Profil → Import és export, JSON vagy CSV), törölheted a fiókodat, és kikapcsolhatod a használati statisztikát. Minden másért írj ide: {email}.',
+      'Panasszal fordulhatsz az országod adatvédelmi hatóságához is (Magyarországon a Nemzeti Adatvédelmi és Információszabadság Hatóság, NAIH).',
     ],
   },
   {
-    heading: 'Browser storage',
-    paragraphs: ['The web app stores your sign-in session and your library in your browser (local or session storage). This is strictly necessary for the service. We use no advertising or tracking cookies.'],
+    heading: 'Böngészőtárolás',
+    paragraphs: ['A webalkalmazás a bejelentkezési munkamenetedet és a könyvtáradat a böngésződben tárolja (helyi vagy munkamenet-tárhely). Ez a szolgáltatás működéséhez feltétlenül szükséges. Nem használunk reklám- vagy nyomkövető sütiket.'],
   },
   {
-    heading: 'Security',
-    paragraphs: ['Data is transmitted over encrypted connections. In the database, every library and profile row is protected by row-level security, so an account can only read its own data.'],
+    heading: 'Biztonság',
+    paragraphs: ['Az adatok titkosított kapcsolaton keresztül jutnak el hozzánk. Az adatbázisban minden könyvtár- és profilsort sorszintű védelem (row-level security) véd, így egy fiók csak a saját adatait olvashatja.'],
   },
   {
-    heading: 'Children',
-    paragraphs: ['OmniShelf is not intended for children under 16.'],
+    heading: 'Gyermekek',
+    paragraphs: ['Az OmniShelf nem 16 év alatti gyermekeknek készült.'],
   },
   {
-    heading: 'Changes',
-    paragraphs: ['If we change how we handle data, we will update this page and the date above. For significant changes we will tell you in the app.'],
+    heading: 'Változások',
+    paragraphs: ['Ha megváltoztatjuk az adatkezelést, frissítjük ezt az oldalt és a fenti dátumot. Jelentős változásról az alkalmazásban is értesítünk.'],
   },
 ];

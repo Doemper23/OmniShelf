@@ -2,6 +2,7 @@ import { Episode, ShelfItem } from '@/types';
 import { useShelf } from '@/store/shelf';
 import { candidateTitles } from './enrich';
 import { fetchJson } from './search/http';
+import { catalogEpisodes } from './search/providers/catalog';
 import { searchTvmaze } from './search/providers/screen';
 import { titleSimilarity } from './text';
 
@@ -16,7 +17,17 @@ interface TvmazeEpisode {
  * Episode list from TVmaze (no key). Works for any series: the TVmaze id comes from the
  * item itself when it was added from TVmaze, otherwise the show is looked up by its titles.
  */
-export async function fetchEpisodes(item: ShelfItem, signal?: AbortSignal): Promise<Episode[] | undefined> {
+export async function fetchEpisodes(item: ShelfItem, signal?: AbortSignal): Promise<{ episodes?: Episode[]; status?: string } | undefined> {
+  // Our shared catalogue first: cached for everybody and refreshed on a schedule.
+  const fromId = item.sourceKey.startsWith('tvmaze:') ? Number(item.sourceKey.slice(7)) : undefined;
+  const shared = await catalogEpisodes({ tvmazeId: fromId && Number.isFinite(fromId) ? fromId : undefined, titles: candidateTitles(item), year: item.year }, signal);
+  if (shared) return shared.found && shared.episodes?.length ? { episodes: shared.episodes, status: shared.status ?? undefined } : { episodes: undefined };
+  const direct = await fetchEpisodesDirect(item, signal);
+  return { episodes: direct };
+}
+
+/** Fallback without the backend: ask TVmaze directly. */
+async function fetchEpisodesDirect(item: ShelfItem, signal?: AbortSignal): Promise<Episode[] | undefined> {
   let id = item.sourceKey.startsWith('tvmaze:') ? item.sourceKey.slice(7) : undefined;
   if (!id) {
     for (const title of candidateTitles(item).slice(0, 3)) {
@@ -57,8 +68,8 @@ export async function ensureEpisodes(id: string): Promise<void> {
   if (!item.episodes && item.episodesFetchedAt && age < 6 * 3600 * 1000) return;
   inflight.add(id);
   try {
-    const list = await fetchEpisodes(item);
-    useShelf.getState().setEpisodes(id, list);
+    const res = await fetchEpisodes(item);
+    useShelf.getState().setEpisodes(id, res?.episodes, res?.status);
   } catch {
     // network trouble: try again next time
   } finally {

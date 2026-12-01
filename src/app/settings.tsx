@@ -22,12 +22,17 @@ export default function SettingsScreen() {
         ]}
       />
 
+      {UI_LANGUAGES.length > 1 ? (
+        <>
       <Text style={{ ...type.overline, color: p.textMuted, marginTop: space(6) }}>{t('settings.uiLanguage')}</Text>
       <Segmented<string>
         value={uiLanguage}
         onChange={setUiLanguage}
         options={UI_LANGUAGES.map((l) => ({ value: l.code, label: l.name }))}
       />
+
+        </>
+      ) : null}
 
       <Text style={{ ...type.overline, color: p.textMuted, marginTop: space(6) }}>{t('settings.titleModes')}</Text>
       <Muted>{t('settings.titleModesHelp')}</Muted>

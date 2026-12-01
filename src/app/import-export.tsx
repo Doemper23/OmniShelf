@@ -10,8 +10,6 @@ import { ImportError, ParsedImport, parseImportFile } from '@/lib/io/importers';
 import { ImportSummary, useShelf } from '@/store/shelf';
 import { space, type, useTheme } from '@/theme';
 
-const SOURCE_NAMES = { letterboxd: 'Letterboxd', goodreads: 'Goodreads', omnishelf: 'OmniShelf backup', moly: 'Moly.hu', generic: 'Book list' } as const;
-
 export default function ImportExportScreen() {
   const p = useTheme();
   const [busy, setBusy] = useState(false);
@@ -68,7 +66,7 @@ export default function ImportExportScreen() {
 
       {preview ? (
         <Card style={{ gap: space(2) }}>
-          <Text style={{ ...type.heading, color: p.text }}>{SOURCE_NAMES[preview.source]}</Text>
+          <Text style={{ ...type.heading, color: p.text }}>{t(`source.${preview.source}` as 'source.moly')}</Text>
           <Muted>
             {t('io.found', { total: preview.items.length, queue: count('queue'), progress: count('in_progress'), done: count('completed'), dropped: count('dropped') })}
           </Muted>
