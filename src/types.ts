@@ -11,6 +11,15 @@ export type Category = (typeof CATEGORIES)[number];
 export const STATUSES = ['queue', 'in_progress', 'completed', 'dropped'] as const;
 export type Status = (typeof STATUSES)[number];
 
+/**
+ * Statuses that make sense per category: a film or an album is either still to come or done,
+ * it is never "in progress" or "dropped". The stored model keeps all four, so sync and imports
+ * are unaffected; the interface only offers these.
+ */
+export function statusesFor(category: Category): readonly Status[] {
+  return category === 'movie' || category === 'album' ? ['queue', 'completed'] : STATUSES;
+}
+
 export type ProgressUnit = 'episode' | 'page' | 'issue' | 'chapter' | 'percent';
 
 /** Physical formats someone can own, per category (drives the generated shelf). */

@@ -6,7 +6,7 @@ import { categoryLabel, statusLabel, t } from '@/i18n';
 import { displayTitle, secondaryTitle } from '@/lib/languages';
 import { useTitlePrefs } from '@/store/settings';
 import { hairline, radius, space, type, useTheme } from '@/theme';
-import { CATEGORY_META, Category, ShelfItem, STATUSES, Status } from '@/types';
+import { CATEGORY_META, Category, ShelfItem, Status, statusesFor } from '@/types';
 import { Artwork } from './Artwork';
 import { ProgressBar } from './ui';
 
@@ -160,7 +160,7 @@ function StatusChoices({ category, current, exclude, onSelect }: { category: Cat
   const p = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5) }}>
-      {STATUSES.filter((s) => s !== exclude).map((s) => (
+      {statusesFor(category).filter((s) => s !== exclude).map((s) => (
         <Pressable
           key={s}
           onPress={() => onSelect(s)}

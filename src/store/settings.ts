@@ -16,6 +16,8 @@ interface SettingsState {
   titleModes: Record<Category, TitleMode>;
   themeMode: ThemeMode;
   libraryView: LibraryView;
+  /** Last category opened in the Library. */
+  libraryCategory: Category;
   /** GDPR: anonymous analytics are opt-in. */
   analyticsConsent: boolean;
   /** Random, non-personal install id used only for anonymous analytics. */
@@ -24,6 +26,7 @@ interface SettingsState {
   setTitleMode: (category: Category, mode: TitleMode) => void;
   setThemeMode: (mode: ThemeMode) => void;
   setLibraryView: (view: LibraryView) => void;
+  setLibraryCategory: (category: Category) => void;
   setAnalyticsConsent: (on: boolean) => void;
 }
 
@@ -40,12 +43,14 @@ export const useSettings = create<SettingsState>()(
       titleModes: DEFAULT_TITLE_MODES,
       themeMode: 'light',
       libraryView: 'grid',
+      libraryCategory: 'movie',
       analyticsConsent: false,
       installId: uuid(),
       setUiLanguage: (uiLanguage) => set({ uiLanguage }),
       setTitleMode: (category, mode) => set((s) => ({ titleModes: { ...s.titleModes, [category]: mode } })),
       setThemeMode: (themeMode) => set({ themeMode }),
       setLibraryView: (libraryView) => set({ libraryView }),
+      setLibraryCategory: (libraryCategory) => set({ libraryCategory }),
       setAnalyticsConsent: (analyticsConsent) => set({ analyticsConsent }),
     }),
     {

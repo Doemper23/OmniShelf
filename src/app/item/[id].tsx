@@ -17,7 +17,7 @@ import { formatOf, formatsFor } from '@/lib/physical';
 import { useTitlePrefs } from '@/store/settings';
 import { allTags, topListId, TOP_LIST_SIZE, useShelf } from '@/store/shelf';
 import { hairline, radius, space, type, useTheme, webOnly } from '@/theme';
-import { MediaDetails, ShelfItem, STATUSES, Status } from '@/types';
+import { MediaDetails, ShelfItem, Status, statusesFor } from '@/types';
 
 export default function ItemScreen() {
   const p = useTheme();
@@ -112,7 +112,8 @@ export default function ItemScreen() {
           value={item.status}
           onChange={changeStatus}
           colors={p.status}
-          options={STATUSES.map((s) => ({ value: s, label: statusLabel(s, item.category) }))}
+          // An imported item may hold a status its category no longer offers: keep it visible.
+          options={Array.from(new Set([...statusesFor(item.category), item.status])).map((s) => ({ value: s, label: statusLabel(s, item.category) }))}
         />
         <Text style={{ ...type.caption, color: p.textFaint }}>
           {[

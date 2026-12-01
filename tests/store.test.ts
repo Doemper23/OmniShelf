@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setLocale, t } from '@/i18n';
 import { computeStats } from '@/lib/stats';
 import { furtherStatus, migrateShelf, reducers, TOP_LIST_SIZE, withStatus } from '@/store/shelf';
-import { SearchResult, ShelfItem } from '@/types';
+import { SearchResult, ShelfItem, statusesFor } from '@/types';
 
 const result = (n: number, extra: Partial<SearchResult> = {}): SearchResult => ({
   key: `p:${n}`, provider: 'p', externalId: String(n), category: 'book', title: `Book ${n}`, ...extra,
@@ -135,5 +135,14 @@ describe('migration to per-category titles', () => {
     expect(out.items.a.updatedAt).toBeGreaterThan(1);
     const kept = migrateShelf({ items: { a: { ...result(1), id: 'a', status: 'queue', addedAt: 1, updatedAt: 1, titleLang: 'hu' } as never } }, 4);
     expect(kept.items.a.titleLang).toBe('hu');
+  });
+});
+
+describe('statuses per category', () => {
+  it('films and albums are only queued or done; the rest keep all four', () => {
+    expect(statusesFor('movie')).toEqual(['queue', 'completed']);
+    expect(statusesFor('album')).toEqual(['queue', 'completed']);
+    expect(statusesFor('book')).toHaveLength(4);
+    expect(statusesFor('tv')).toContain('in_progress');
   });
 });

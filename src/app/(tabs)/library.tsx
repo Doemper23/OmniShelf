@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { MediaCard, MediaRow } from '@/components/Media';
 import { Chip, ChipRow, EmptyState, Icon } from '@/components/ui';
-import { categoryLabel, t, TKey } from '@/i18n';
+import { categoryLabel, statusLabel, t, TKey } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
 import { useSettings, useTitlePrefs } from '@/store/settings';
 import { allTags, useShelf } from '@/store/shelf';
 import { radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
-import { CATEGORIES, Category, STATUSES, ShelfItem, Status } from '@/types';
+import { CATEGORIES, Category, ShelfItem, Status, statusesFor } from '@/types';
 
 type Sort = 'recent' | 'updated' | 'title' | 'rating' | 'year';
 const SORTS: Sort[] = ['recent', 'updated', 'title', 'rating', 'year'];
@@ -20,8 +20,17 @@ export default function LibraryScreen() {
   const lang = useTitlePrefs();
   const view = useSettings((s) => s.libraryView);
   const setView = useSettings((s) => s.setLibraryView);
-  const [category, setCategory] = useState<Category | null>(params.category ?? null);
+  // The media are too different to mix: one category at a time, the last one opened by default.
+  const savedCategory = useSettings((s) => s.libraryCategory);
+  const saveCategory = useSettings((s) => s.setLibraryCategory);
+  const [category, setCategoryState] = useState<Category>(params.category ?? savedCategory);
   const [status, setStatus] = useState<Status | null>(params.status ?? null);
+  const setCategory = (c: Category) => {
+    setCategoryState(c);
+    saveCategory(c);
+    if (status && !statusesFor(c).includes(status)) setStatus(null);
+    setTag(null);
+  };
   const [tag, setTag] = useState<string | null>(null);
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [sort, setSort] = useState<Sort>('recent');
@@ -32,14 +41,15 @@ export default function LibraryScreen() {
   const [lastParamKey, setLastParamKey] = useState(paramKey);
   if (paramKey !== lastParamKey) {
     setLastParamKey(paramKey);
-    if (params.category) setCategory(params.category);
+    if (params.category) setCategoryState(params.category);
     if (params.status) setStatus(params.status);
   }
 
-  const tags = useMemo(() => allTags(items), [items]);
+  // Tags are shown for the open category only.
+  const tags = useMemo(() => allTags(Object.fromEntries(Object.entries(items).filter(([, i]) => i.category === category))), [items, category]);
   const list = useMemo(() => {
     const filtered = Object.values(items).filter(
-      (i) => (!category || i.category === category) && (!status || i.status === status) && (!tag || i.tags?.includes(tag)) && (!ownedOnly || i.owned),
+      (i) => i.category === category && (!status || i.status === status) && (!tag || i.tags?.includes(tag)) && (!ownedOnly || i.owned),
     );
     const cmp: Record<Sort, (a: ShelfItem, b: ShelfItem) => number> = {
       recent: (a, b) => b.addedAt - a.addedAt,
@@ -58,9 +68,8 @@ export default function LibraryScreen() {
   const header = (
     <View style={{ gap: space(3), paddingTop: space(2), paddingBottom: space(3) }}>
       <ChipRow>
-        <Chip label={t('library.filterAll')} active={!category} onPress={() => setCategory(null)} />
         {CATEGORIES.map((c) => (
-          <Chip key={c} label={categoryLabel(c, true)} active={category === c} onPress={() => setCategory(category === c ? null : c)} />
+          <Chip key={c} label={categoryLabel(c, true)} active={category === c} onPress={() => setCategory(c)} />
         ))}
       </ChipRow>
       <ChipRow>
@@ -68,16 +77,16 @@ export default function LibraryScreen() {
           icon="cube-outline"
           label={t('library.owned')}
           active={ownedOnly}
-          count={Object.values(items).filter((i) => i.owned && (!category || i.category === category)).length}
+          count={Object.values(items).filter((i) => i.owned && i.category === category).length}
           onPress={() => setOwnedOnly(!ownedOnly)}
         />
-        {STATUSES.map((s) => (
+        {statusesFor(category).map((s) => (
           <Chip
             key={s}
-            label={t(`status.${s}` as TKey)}
+            label={statusLabel(s, category)}
             color={p.status[s]}
             active={status === s}
-            count={Object.values(items).filter((i) => i.status === s && (!category || i.category === category)).length}
+            count={Object.values(items).filter((i) => i.status === s && i.category === category).length}
             onPress={() => setStatus(status === s ? null : s)}
           />
         ))}
