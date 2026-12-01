@@ -112,6 +112,15 @@ export interface SearchResult {
   score?: number;
 }
 
+/** One episode of a series (catalogue data, cached on the item). */
+export interface Episode {
+  season: number;
+  number: number;
+  name?: string;
+  /** Air date, YYYY-MM-DD. */
+  air?: string;
+}
+
 export interface Progress {
   current: number;
   total?: number;
@@ -134,6 +143,10 @@ export interface ShelfItem {
   coverUrl?: string;
   details?: MediaDetails;
   detailsFetchedAt?: number;
+  /** Series: the episode list and which episodes have been watched (keys "season:number"). */
+  episodes?: Episode[];
+  episodesFetchedAt?: number;
+  seenEpisodes?: string[];
 
   status: Status;
   progress?: Progress;
@@ -157,6 +170,8 @@ export interface ShelfItem {
   importedFrom?: string;
   /** Last time background enrichment (cover / title variants) ran for this item. */
   enrichedAt?: number;
+  /** Version of the enrichment logic that last ran; bumping it re-runs items that found nothing. */
+  enrichVer?: number;
 }
 
 export type CollectionKind = 'list' | 'top10';

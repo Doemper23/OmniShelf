@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { DetailTabBar } from '@/components/DetailTabBar';
 import { Artwork } from '@/components/Artwork';
 import { CategoryDot } from '@/components/Media';
 import { Button, Chip, Icon, Input, ProgressBar, Segmented, Stars } from '@/components/ui';
@@ -11,6 +12,8 @@ import { categoryLabel, formatDate, statusLabel, t, TKey } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { confirmAction } from '@/lib/confirm';
 import { fetchDetails, formatDuration } from '@/lib/details';
+import { epKey, epLabel, episodesUpTo, hasAired, nextEpisode, seasonsOf } from '@/lib/episodeLogic';
+import { ensureEpisodes } from '@/lib/episodes';
 import { displayTitle, TITLE_LANGUAGES } from '@/lib/languages';
 import { limitFor } from '@/lib/monetization';
 import { formatOf, formatsFor } from '@/lib/physical';
@@ -39,6 +42,11 @@ export default function ItemScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
+  // Series: make sure the episode list is loaded (and refreshed for running shows).
+  useEffect(() => {
+    if (item?.category === 'tv') void ensureEpisodes(item.id);
+  }, [item?.id, item?.category]);
+
   if (!item) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -57,7 +65,8 @@ export default function ItemScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space(16) }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space(24) }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: '' }} />
 
       {/* Hero: blurred artwork backdrop + cover */}
@@ -126,7 +135,8 @@ export default function ItemScreen() {
         </Text>
       </Block>
 
-      {item.progress && (item.status === 'in_progress' || item.status === 'dropped') ? <ProgressEditor item={item} /> : null}
+      {item.category === 'tv' ? <EpisodesBlock item={item} /> : null}
+      {item.category !== 'tv' && item.progress && (item.status === 'in_progress' || item.status === 'dropped') ? <ProgressEditor item={item} /> : null}
 
       <Block title={t('item.rating')}>
         <Stars value={item.rating} onChange={(v) => store.setRating(item.id, v)} />
@@ -171,6 +181,8 @@ export default function ItemScreen() {
         />
       </View>
     </ScrollView>
+    <DetailTabBar />
+    </View>
   );
 }
 
@@ -181,6 +193,76 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
       <Text style={{ ...type.overline, color: p.textMuted }}>{title}</Text>
       {children}
     </View>
+  );
+}
+
+/** Episode checklist like a TV tracker: tick what you watched, see where you are, jump seasons. */
+function EpisodesBlock({ item }: { item: ShelfItem }) {
+  const p = useTheme();
+  const seasons = useMemo(() => seasonsOf(item.episodes ?? []), [item.episodes]);
+  const next = nextEpisode(item);
+  const seen = useMemo(() => new Set(item.seenEpisodes), [item.seenEpisodes]);
+  const [picked, setPicked] = useState<number>();
+  if (!item.episodes?.length) {
+    return (
+      <Block title={t('item.episodes')}>
+        <Text style={{ ...type.caption, color: p.textFaint }}>{item.episodesFetchedAt ? t('item.noEpisodes') : t('item.loadingEpisodes')}</Text>
+      </Block>
+    );
+  }
+  const season = seasons.find((s) => s.season === (picked ?? next?.season)) ?? seasons[seasons.length - 1];
+  const store = useShelf.getState();
+  const aired = season.episodes.filter((e) => hasAired(e));
+  const allSeen = aired.length > 0 && aired.every((e) => seen.has(epKey(e)));
+  const pr = item.progress;
+  return (
+    <Block title={t('item.episodes')}>
+      <View style={{ gap: 4 }}>
+        <Text style={{ ...type.heading, color: p.text }}>{next ? t('item.nextEpisode', { ep: epLabel(next) }) : t('item.upToDate')}</Text>
+        {next?.name ? <Text style={{ ...type.body, color: p.textMuted }}>{next.name}</Text> : null}
+        {pr?.total ? <Text style={{ ...type.caption, color: p.textFaint }}>{t('unit.episode', { count: pr.current })} {t('item.progressOf', { total: pr.total })}</Text> : null}
+        {pr?.total ? <ProgressBar value={pr.current / pr.total} /> : null}
+      </View>
+      {seasons.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(2) }}>
+          {seasons.map((s) => (
+            <Chip key={s.season} label={t('item.season', { n: s.season })} active={s.season === season.season} onPress={() => setPicked(s.season)} />
+          ))}
+        </ScrollView>
+      ) : null}
+      <View>
+        {season.episodes.map((e) => {
+          const done = seen.has(epKey(e));
+          const ok = hasAired(e);
+          return (
+            <Pressable
+              key={epKey(e)}
+              disabled={!ok}
+              onPress={() => store.markEpisodes(item.id, [epKey(e)], !done)}
+              onLongPress={() => store.markEpisodes(item.id, episodesUpTo(item.episodes!, e).filter((x) => hasAired(x)).map(epKey), true)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: done, disabled: !ok }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3), paddingVertical: space(2.5), opacity: !ok ? 0.45 : pressed ? 0.6 : 1, borderBottomWidth: hairline, borderBottomColor: p.border })}
+            >
+              <Icon name={done ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={done ? p.success : p.textFaint} />
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ ...type.label, color: p.text }}>
+                  {e.number}. {e.name ?? epLabel(e)}
+                </Text>
+                {e.air ? <Text style={{ ...type.caption, color: p.textFaint }}>{ok ? formatDate(Date.parse(e.air)) : t('item.airs', { date: formatDate(Date.parse(e.air)) })}</Text> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Button
+        label={allSeen ? t('item.clearSeason') : t('item.markSeason')}
+        small
+        variant="secondary"
+        onPress={() => store.markEpisodes(item.id, aired.map(epKey), !allSeen)}
+      />
+      <Text style={{ ...type.caption, color: p.textFaint }}>{t('item.episodesHint')}</Text>
+    </Block>
   );
 }
 

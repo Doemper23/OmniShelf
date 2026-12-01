@@ -3,8 +3,9 @@ import { useShelf } from '@/store/shelf';
 import { Category, SearchResult, ShelfItem } from '@/types';
 import { ProviderFn } from './search';
 import { searchAniList } from './search/providers/anilist';
-import { findBookCover } from './search/providers/books';
+import { findBookCover, findGoogleBooksCover } from './search/providers/books';
 import { resolveCover } from './covers';
+import { ENRICH_VERSION } from './enrichVersion';
 import { searchGames } from './search/providers/games';
 import { searchScreen } from './search/providers/screen';
 import { fetchTitleVariants } from './search/providers/wikidata';
@@ -35,6 +36,7 @@ export function hasVariants(item: Pick<ShelfItem, 'title' | 'titles' | 'original
 const isSpeculativeCover = (url?: string) => !!url && url.includes('default=false');
 
 export function needsEnrichment(item: ShelfItem, now = Date.now()): boolean {
+  if (!item.coverUrl && (item.enrichVer ?? 0) < ENRICH_VERSION) return true;
   if (item.enrichedAt && now - item.enrichedAt < (item.coverUrl ? RETRY_AFTER_MS : RETRY_NO_COVER_MS)) return false;
   return !item.coverUrl || !hasVariants(item) || (isSpeculativeCover(item.coverUrl) && !item.enrichedAt);
 }
@@ -123,7 +125,14 @@ async function findCover(item: ShelfItem, titles: string[]): Promise<{ coverUrl?
       const m = await findBookCover({ title: item.title, creator: item.creator, isbn: item.details?.isbn }, titles);
       if (m?.coverUrl) return { coverUrl: m.coverUrl, creator: m.creator, year: m.year };
     } catch {
-      // fall through
+      // fall through to the next source
+    }
+    // The library's own title first: local editions are what Google Books knows best.
+    try {
+      const m = await findGoogleBooksCover(item, [item.title, ...titles.filter((t) => t !== item.title)]);
+      if (m?.coverUrl) return { coverUrl: m.coverUrl };
+    } catch {
+      // nothing found
     }
     return undefined;
   }

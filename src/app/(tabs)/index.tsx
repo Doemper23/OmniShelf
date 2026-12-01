@@ -8,12 +8,14 @@ import { Artwork } from '@/components/Artwork';
 import { Button, EmptyState, Icon, Input, ProgressBar, Section } from '@/components/ui';
 import { categoryLabel, t } from '@/i18n';
 import { DEMO } from '@/lib/demo';
+import { epKey, epLabel, nextEpisode } from '@/lib/episodeLogic';
+import { ensureEpisodes } from '@/lib/episodes';
 import { displayTitle } from '@/lib/languages';
 import { useSearch } from '@/lib/search/useSearch';
 import { useTitlePrefs } from '@/store/settings';
 import { selectByStatus, useShelf } from '@/store/shelf';
 import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
-import { CATEGORIES, ShelfItem } from '@/types';
+import { Episode, ShelfItem } from '@/types';
 
 export default function HomeScreen() {
   const p = useTheme();
@@ -25,7 +27,16 @@ export default function HomeScreen() {
   const searching = query.trim().length >= 2;
 
   const inProgress = useMemo(() => selectByStatus(items, 'in_progress'), [items]);
-  const queue = useMemo(() => selectByStatus(items, 'queue'), [items]);
+  // "Next" is for series only: the next unwatched episode of every show being followed.
+  const upNext = useMemo(
+    () => inProgress.filter((i) => i.category === 'tv').flatMap((i) => { const ep = nextEpisode(i); return ep ? [{ item: i, ep }] : []; }),
+    [inProgress],
+  );
+  // Series without a loaded episode list (added earlier, or a show that may have new episodes) get one in the background.
+  useEffect(() => {
+    inProgress.filter((i) => i.category === 'tv').forEach((i) => void ensureEpisodes(i.id));
+  }, [inProgress]);
+  const continuing = useMemo(() => inProgress.filter((i) => i.category !== 'tv' || !i.episodes?.length), [inProgress]);
   const recent = useMemo(() => selectByStatus(items, 'completed').slice(0, 12), [items]);
   const empty = Object.keys(items).length === 0;
 
@@ -97,33 +108,25 @@ export default function HomeScreen() {
           />
         ) : (
           <>
-            {inProgress.length ? (
-              <Section title={t('home.continue')} style={{ marginTop: space(2) }}>
+            {upNext.length ? (
+              <Section title={t('home.upNext')} style={{ marginTop: space(2) }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(5) }}>
-                  {inProgress.map((i) => (
-                    <ContinueCard key={i.id} item={i} />
+                  {upNext.map(({ item, ep }) => (
+                    <NextEpisodeCard key={item.id} item={item} ep={ep} />
                   ))}
                 </ScrollView>
               </Section>
             ) : null}
 
-            {CATEGORIES.map((c) => {
-              const list = queue.filter((i) => i.category === c);
-              if (!list.length) return null;
-              return (
-                <Section
-                  key={c}
-                  title={`${t('home.upNext')} · ${categoryLabel(c, true)}`}
-                  action={
-                    <Text onPress={() => router.push({ pathname: '/library', params: { category: c, status: 'queue' } })} style={{ ...type.label, color: p.accent }}>
-                      {t('common.seeAll')}
-                    </Text>
-                  }
-                >
-                  <Carousel items={list} />
-                </Section>
-              );
-            })}
+            {continuing.length ? (
+              <Section title={t('home.continue')} style={{ marginTop: space(2) }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space(3), paddingHorizontal: space(5) }}>
+                  {continuing.map((i) => (
+                    <ContinueCard key={i.id} item={i} />
+                  ))}
+                </ScrollView>
+              </Section>
+            ) : null}
 
             {recent.length ? (
               <Section title={t('home.recentlyCompleted')}>
@@ -134,6 +137,45 @@ export default function HomeScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** The next episode of a series you follow, with a one-tap "watched". */
+function NextEpisodeCard({ item, ep }: { item: ShelfItem; ep: Episode }) {
+  const p = useTheme();
+  const lang = useTitlePrefs();
+  const mark = useShelf((s) => s.markEpisodes);
+  return (
+    <Pressable
+      onPress={() => openItem(item.id)}
+      style={({ pressed }) => ({ width: 280, flexDirection: 'row', gap: space(3.5), padding: space(3), borderRadius: radius.lg, backgroundColor: p.surface, borderWidth: hairline * 2, borderColor: p.border, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+    >
+      <Artwork category={item.category} title={displayTitle(item, lang)} uri={item.coverUrl} year={item.year} creator={item.creator} width={64} aspect={2 / 3} rounded={radius.sm} />
+      <View style={{ flex: 1, justifyContent: 'space-between' }}>
+        <View>
+          <Text numberOfLines={1} style={{ ...type.label, color: p.text }}>
+            {displayTitle(item, lang)}
+          </Text>
+          <Text style={{ ...type.caption, color: p.accent, marginTop: 2 }}>{epLabel(ep)}</Text>
+          {ep.name ? (
+            <Text numberOfLines={2} style={{ ...type.caption, color: p.textMuted }}>
+              {ep.name}
+            </Text>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+          <View style={{ flex: 1 }}>{item.progress?.total ? <ProgressBar value={item.progress.current / item.progress.total} /> : null}</View>
+          <Pressable
+            onPress={() => mark(item.id, [epKey(ep)], true)}
+            accessibilityLabel={t('home.watched')}
+            hitSlop={8}
+            style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: p.ink, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="checkmark" size={18} color={p.onInk} />
+          </Pressable>
+        </View>
+      </View>
+    </Pressable>
   );
 }
 

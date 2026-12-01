@@ -20,7 +20,16 @@ export const TAB_ICONS: Record<string, [IconName, IconName]> = {
  * Floating, translucent tab bar (in the spirit of iOS 26 Liquid Glass): a blurred pill
  * above the content, with the active tab marked by a soft inner capsule.
  */
-export function GlassTabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
+export interface TabBarEntry {
+  key: string;
+  name: string;
+  label: string;
+  focused: boolean;
+  onPress: () => void;
+}
+
+/** The pill itself, shared by the tab navigator and by detail pages (which sit above it in the stack). */
+export function TabBarView({ entries }: { entries: TabBarEntry[] }) {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -28,18 +37,15 @@ export function GlassTabBar({ state, descriptors, navigateToTab }: BottomTabBarP
       <View style={{ borderRadius: radius.pill, overflow: 'hidden', borderWidth: hairline * 2, borderColor: p.border, maxWidth: 520, width: '92%', ...float(p) }}>
         <BlurView intensity={Platform.OS === 'web' ? 40 : 60} tint={p.scheme === 'dark' ? 'dark' : 'light'} style={{ backgroundColor: p.glass }}>
           <View style={{ flexDirection: 'row', padding: 6 }}>
-            {state.routes.map((route, index) => {
-              const focused = state.index === index;
-              const opts = descriptors[route.key].options;
-              const label = typeof opts.title === 'string' ? opts.title : route.name;
-              const [off, on] = TAB_ICONS[route.name] ?? ['ellipse-outline', 'ellipse'];
+            {entries.map(({ key, name, label, focused, onPress }) => {
+              const [off, on] = TAB_ICONS[name] ?? ['ellipse-outline', 'ellipse'];
               return (
                 <Pressable
-                  key={route.key}
+                  key={key}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: focused }}
                   accessibilityLabel={label}
-                  onPress={() => !focused && navigateToTab(route.key)}
+                  onPress={onPress}
                   style={({ pressed }) => ({
                     flex: 1,
                     alignItems: 'center',
@@ -61,5 +67,27 @@ export function GlassTabBar({ state, descriptors, navigateToTab }: BottomTabBarP
         </BlurView>
       </View>
     </View>
+  );
+}
+
+/**
+ * Floating, translucent tab bar (in the spirit of iOS 26 Liquid Glass): a blurred pill
+ * above the content, with the active tab marked by a soft inner capsule.
+ */
+export function GlassTabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
+  return (
+    <TabBarView
+      entries={state.routes.map((route, index) => {
+        const opts = descriptors[route.key].options;
+        const focused = state.index === index;
+        return {
+          key: route.key,
+          name: route.name,
+          label: typeof opts.title === 'string' ? opts.title : route.name,
+          focused,
+          onPress: () => !focused && navigateToTab(route.key),
+        };
+      })}
+    />
   );
 }

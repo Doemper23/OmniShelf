@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findDuplicate } from '@/lib/dedupe';
+import { ENRICH_VERSION } from '@/lib/enrichVersion';
 import { bestMatch, candidateTitles, hasVariants, needsEnrichment } from '@/lib/enrich';
 import { DEFAULT_TITLE_MODES, displayTitle, guessLanguage, secondaryTitle, TitlePrefs } from '@/lib/languages';
 import { pickBookMatch, sameAuthor } from '@/lib/search/providers/books';
@@ -63,7 +64,9 @@ describe('enrichment matching', () => {
 
   it('skips items enriched recently', () => {
     expect(needsEnrichment({ ...eden, coverUrl: undefined })).toBe(true);
-    expect(needsEnrichment({ ...eden, coverUrl: undefined, enrichedAt: Date.now() })).toBe(false);
+    expect(needsEnrichment({ ...eden, coverUrl: undefined, enrichedAt: Date.now(), enrichVer: ENRICH_VERSION })).toBe(false);
+    // An item that found nothing under older logic is tried again once the logic improves.
+    expect(needsEnrichment({ ...eden, coverUrl: undefined, enrichedAt: Date.now() })).toBe(true);
     expect(needsEnrichment({ ...eden, coverUrl: 'x' })).toBe(false);
   });
 });

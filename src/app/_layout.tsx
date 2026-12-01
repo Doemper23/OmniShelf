@@ -61,7 +61,7 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="item/[id]" options={{ presentation: 'modal', title: '' }} />
+        <Stack.Screen name="item/[id]" options={{ title: '' }} />
         <Stack.Screen name="list/[id]" options={{ title: '' }} />
         <Stack.Screen name="settings" options={{ title: t('profile.settings') }} />
         <Stack.Screen name="import-export" options={{ title: t('profile.importExport') }} />

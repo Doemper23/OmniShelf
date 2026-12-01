@@ -11,7 +11,8 @@ OmniShelf doesn't try to replace any one review site. It gives you a single libr
 |---|---|
 | Universal search | One field searches all 7 categories. Results are grouped by category, with fixed tabs (All, Movies, Series, Books, Comics, Games, Music, Anime). It corrects typos via Wikipedia's suggestion and matches titles in other languages via Wikidata (*Édentől keletre* → *East of Eden*). Items already in your library are recognised in any language. |
 | Statuses | Queue · In progress · Completed · Dropped, with category-aware labels (Watched/Read/Played/Listened). One-tap add to Queue from results; the chevron sets any other status. |
-| Progress | Episodes (series, anime), pages (books), issues (comics), % (games). Shows a "Continue" strip on Home with +1 buttons. Reaching the total completes the item automatically. |
+| Series episodes | Episode list from TVmaze, a checklist per season on the item page (tap = watched, long-press = everything up to here), "Up next" on Home shows the next unwatched aired episode of every series you follow. Progress and status follow the ticks: first episode starts the series, last one finishes it. |
+| Progress | Episodes (anime), pages (books), issues (comics), % (games). Shows a "Continue" strip on Home with +1 buttons. Reaching the total completes the item automatically. |
 | Ratings, notes, tags | 1–5 stars in any status, a private note, free-form tags (filterable in Library). |
 | Lists | Custom lists that mix media types (e.g. "Summer in Japan"), plus a ranked Top 10 per category. |
 | Details | A unified media model with synopsis, genres, runtime, seasons/episodes, pages/ISBN/publisher, chapters/volumes, platforms/developer, and album tracklists. |
@@ -44,7 +45,7 @@ Every item gets a cover through a fixed chain, so nothing shows an empty box:
 
 Wikipedia infobox images were evaluated and rejected: they are non-free files and the API does not return them.
 
-> The iTunes, Deezer and Steam sources are **unofficial / non-commercial-use** fallbacks. Replace them with licensed sources (IGDB partnership, TMDB commercial licence, a music metadata licence) before monetising.
+> The iTunes, Deezer, Steam and Google Books (last-resort book covers, good with local editions) sources are **unofficial / non-commercial-use** fallbacks. Replace them with licensed sources (IGDB partnership, TMDB commercial licence, a music metadata licence) before monetising.
 
 Keyed catalogues go through the `media-proxy` Edge Function, which does three things:
 - keeps the keys out of the app bundle;

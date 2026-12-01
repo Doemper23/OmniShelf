@@ -123,3 +123,46 @@ export async function findBookCover(
   }
   return undefined;
 }
+
+interface GBooksResponse {
+  items?: { volumeInfo?: { title?: string; authors?: string[]; publishedDate?: string; imageLinks?: { thumbnail?: string; smallThumbnail?: string } } }[];
+}
+
+/**
+ * Google Books as the last resort. It knows local editions (a Hungarian title + author finds the
+ * Hungarian cover directly), which Open Library often does not.
+ * Unofficial/non-commercial-use fallback: review its terms before monetising (see README).
+ */
+export async function findGoogleBooksCover(
+  item: { title: string; creator?: string },
+  titles: string[],
+  signal?: AbortSignal,
+): Promise<SearchResult | undefined> {
+  for (const title of titles.slice(0, 3)) {
+    const query = `intitle:${title}${item.creator ? ` inauthor:${item.creator}` : ''}`;
+    const data = await fetchJson<GBooksResponse>(
+      `https://www.googleapis.com/books/v1/volumes?q=${q(query)}&maxResults=6&printType=books&fields=items(volumeInfo(title,authors,publishedDate,imageLinks))`,
+      { signal },
+    );
+    const docs: SearchResult[] = (data.items ?? []).flatMap((it) => {
+      const v = it.volumeInfo;
+      const img = v?.imageLinks?.thumbnail ?? v?.imageLinks?.smallThumbnail;
+      if (!v?.title || !img) return [];
+      return [
+        {
+          key: `gbooks:${v.title}`,
+          provider: 'gbooks',
+          externalId: v.title,
+          category: 'book' as const,
+          title: v.title,
+          creator: v.authors?.[0],
+          // The thumbnail link is http and curled; https + flat is cleaner and cacheable.
+          coverUrl: img.replace(/^http:/, 'https:').replace('&edge=curl', ''),
+        },
+      ];
+    });
+    const hit = pickBookMatch(docs, titles, item.creator);
+    if (hit) return hit;
+  }
+  return undefined;
+}

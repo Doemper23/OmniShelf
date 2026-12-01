@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import type { Collection } from '@/types';
+import { DetailTabBar } from '@/components/DetailTabBar';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { MediaRow } from '@/components/Media';
 import { Button, EmptyState, Icon, IconName, Muted, Section } from '@/components/ui';
@@ -44,7 +45,8 @@ export default function ListScreen() {
   const full = isTop && members.length >= TOP_LIST_SIZE;
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space(12) }}>
+    <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: space(24) }}>
       <Stack.Screen options={{ title }} />
       {!isTop ? (
         <View style={{ paddingHorizontal: space(4), paddingTop: space(2), gap: space(1) }}>
@@ -110,6 +112,8 @@ export default function ListScreen() {
         </View>
       )}
     </ScrollView>
+    <DetailTabBar />
+    </View>
   );
 }
 

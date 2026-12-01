@@ -2,9 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { findDuplicate } from '@/lib/dedupe';
+import { ENRICH_VERSION } from '@/lib/enrichVersion';
+import { epKey, seenCount } from '@/lib/episodeLogic';
 import { uuid } from '@/lib/id';
 import { mergeTitles } from '@/lib/languages';
-import { CATEGORY_META, Category, Collection, MediaDetails, PhysicalFormat, Progress, SearchResult, ShelfItem, Status } from '@/types';
+import { CATEGORY_META, Category, Collection, Episode, MediaDetails, PhysicalFormat, Progress, SearchResult, ShelfItem, Status } from '@/types';
 
 export const TOP_LIST_SIZE = 10;
 
@@ -26,6 +28,9 @@ export interface ShelfState {
   addFromResult: (r: SearchResult, status?: Status) => ShelfItem;
   setStatus: (id: string, status: Status) => void;
   setProgress: (id: string, current: number, total?: number) => void;
+  /** Stores a series' episode list (undefined = none found; remembered so we do not hammer the catalogue). */
+  setEpisodes: (id: string, episodes: Episode[] | undefined) => void;
+  markEpisodes: (id: string, keys: string[], seen: boolean) => void;
   setRating: (id: string, rating: number | undefined) => void;
   setNote: (id: string, note: string) => void;
   setTags: (id: string, tags: string[]) => void;
@@ -88,6 +93,20 @@ export function withStatus(item: ShelfItem, status: Status, now = Date.now()): S
     finishedAt: status === 'completed' ? item.finishedAt ?? now : undefined,
     updatedAt: now,
   };
+}
+
+/**
+ * A series' progress follows its watched episodes: the first one starts it, the last one finishes
+ * it, and un-ticking one (or a new season appearing) reopens it.
+ */
+export function syncEpisodeProgress(item: ShelfItem, now = Date.now()): ShelfItem {
+  const total = item.episodes?.length ?? 0;
+  const current = seenCount(item);
+  let next = item;
+  if (current > 0 && item.status === 'queue') next = withStatus(next, 'in_progress', now);
+  if (total > 0 && current >= total && next.status !== 'completed') next = withStatus(next, 'completed', now);
+  if (current < total && next.status === 'completed') next = withStatus(next, 'in_progress', now);
+  return { ...next, progress: { unit: 'episode', current, total: total || undefined }, updatedAt: now };
 }
 
 function defaultTotal(item: ShelfItem, unit: Progress['unit']): number | undefined {
@@ -283,7 +302,37 @@ export const useShelf = create<ShelfState>()(
         return item;
       },
 
-      setStatus: (id, status) => set((s) => patchItem(s, id, (i) => withStatus(i, status))),
+      setStatus: (id, status) =>
+        set((s) =>
+          patchItem(s, id, (i) => {
+            const next = withStatus(i, status);
+            // "Watched" on a series means every episode.
+            return status === 'completed' && next.episodes ? { ...next, seenEpisodes: next.episodes.map(epKey) } : next;
+          }),
+        ),
+
+      setEpisodes: (id, episodes) =>
+        set((s) =>
+          patchItem(s, id, (i) => {
+            if (!episodes?.length) return { ...i, episodesFetchedAt: Date.now() };
+            // A manual "episode 5" counter from before becomes "the first 5 episodes are watched".
+            const sorted = [...episodes].sort((a, b) => a.season - b.season || a.number - b.number);
+            const seed = !i.seenEpisodes && i.progress?.unit === 'episode' && i.progress.current > 0 ? sorted.slice(0, i.progress.current).map(epKey) : i.seenEpisodes;
+            return syncEpisodeProgress({ ...i, episodes, episodesFetchedAt: Date.now(), seenEpisodes: seed });
+          }),
+        ),
+
+      markEpisodes: (id, keys, seen) =>
+        set((s) =>
+          patchItem(s, id, (i) => {
+            const now = new Set(i.seenEpisodes);
+            for (const k of keys) {
+              if (seen) now.add(k);
+              else now.delete(k);
+            }
+            return syncEpisodeProgress({ ...i, seenEpisodes: [...now] });
+          }),
+        ),
 
       setProgress: (id, current, total) =>
         set((s) =>
@@ -345,6 +394,7 @@ export const useShelf = create<ShelfState>()(
             titles: mergeTitles(item.titles, patch.titles),
             originalTitle: item.originalTitle ?? patch.originalTitle,
             enrichedAt: Date.now(),
+            enrichVer: ENRICH_VERSION,
             updatedAt: Date.now(),
           })),
         ),
