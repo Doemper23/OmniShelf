@@ -10,7 +10,7 @@ import { Button, Chip, ChipRow, EmptyState, Segmented } from '@/components/ui';
 import { categoryLabel, t, TKey } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
 import { packShelf, ShelfSort, sortForShelf } from '@/lib/physical';
-import { useTitleLanguage } from '@/store/settings';
+import { useTitlePrefs } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, Category, ShelfItem } from '@/types';
@@ -20,7 +20,7 @@ const SORTS: ShelfSort[] = ['category', 'creator', 'title', 'color'];
 export default function ShelfScreen() {
   const p = useTheme();
   const items = useShelf((s) => s.items);
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const { width } = useWindowDimensions();
   const [sort, setSort] = useState<ShelfSort>('category');
   const [category, setCategory] = useState<Category | null>(null);

@@ -86,6 +86,8 @@ export interface SearchResult {
   title: string;
   /** Title in the original language or the user's language, if different. */
   altTitle?: string;
+  /** Title in the work's original language (e.g. the Japanese or English title of a film). */
+  originalTitle?: string;
   /** Title variants by language code (from Wikidata), e.g. { en: 'East of Eden', hu: 'Édentől keletre' }. */
   titles?: Record<string, string>;
   /** Language of the title the user searched with; shown in preference to the global setting. */
@@ -114,8 +116,9 @@ export interface ShelfItem {
   category: Category;
   title: string;
   altTitle?: string;
+  originalTitle?: string;
   titles?: Record<string, string>;
-  /** Per-item display language (the language it was searched or chosen in). */
+  /** Manual per-item display language (chosen on the item screen); beats the per-category setting. */
   titleLang?: string;
   year?: number;
   creator?: string;

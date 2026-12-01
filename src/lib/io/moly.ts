@@ -140,6 +140,8 @@ export function parseMolyFiles(xmls: string[], ignored: string[] = []): ParsedIm
       sourceKey: `moly:${normalizeTitle(a.raw)}`,
       category: 'book',
       title,
+      // Moly is a Hungarian site: its titles are the Hungarian editions' titles.
+      titles: { hu: title },
       creator,
       year: a.year,
       details: a.publisher || a.pages ? { publisher: a.publisher, pages: a.pages } : undefined,

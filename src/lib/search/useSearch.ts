@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { track } from '@/lib/analytics';
+import { useSettings } from '@/store/settings';
 import { searchEverything, SearchOutcome } from './index';
 
 const EMPTY: SearchOutcome = { results: [], failures: 0 };
@@ -19,7 +20,7 @@ export function useSearch(query: string, delayMs = 450) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       track('search');
-      searchEverything(trimmed, { signal: controller.signal })
+      searchEverything(trimmed, { signal: controller.signal, lang: useSettings.getState().uiLanguage })
         .then((outcome) => !controller.signal.aborted && setSettled({ query: trimmed, outcome }))
         .catch(() => !controller.signal.aborted && setSettled({ query: trimmed, outcome: { results: [], failures: 1 } }));
     }, delayMs);

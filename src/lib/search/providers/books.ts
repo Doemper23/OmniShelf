@@ -1,4 +1,5 @@
 import { SearchResult } from '@/types';
+import { normalizeTitle, titleSimilarity } from '../../text';
 import { fetchJson, q } from '../http';
 
 interface OLDoc {
@@ -47,4 +48,78 @@ export async function searchOpenLibrary(query: string, signal?: AbortSignal): Pr
       },
     } satisfies SearchResult;
   });
+}
+
+const tokens = (s: string) =>
+  normalizeTitle(s)
+    .split(' ')
+    .filter((w) => w.length >= 3);
+
+/** Same person, whatever the name order ("Kertész Imre" / "Imre Kertész" / "Kertész, Imre"). */
+export function sameAuthor(a: string, b: string): boolean {
+  const tb = new Set(tokens(b));
+  return tokens(a).some((w) => tb.has(w));
+}
+
+/**
+ * Picks the Open Library work that is this book. Title variants in every known language are
+ * compared, because the library entry may be a translation (e.g. a Hungarian title) while Open
+ * Library lists the work under its original one. With a known author, a looser title match is
+ * accepted; without one the title must be near-identical.
+ */
+export function pickBookMatch(
+  docs: SearchResult[],
+  titles: string[],
+  creator?: string,
+): SearchResult | undefined {
+  let best: { r: SearchResult; s: number } | undefined;
+  for (const r of docs) {
+    if (r.category === 'album' || !r.coverUrl) continue;
+    const s = Math.max(0, ...titles.map((t) => titleSimilarity(t, r.title)));
+    const authorOk = !!creator && !!r.creator && sameAuthor(creator, r.creator);
+    const ok = creator ? (authorOk && s >= 0.6) || s >= 0.95 : s >= 0.9;
+    if (ok && (!best || s > best.s)) best = { r, s };
+  }
+  return best?.r;
+}
+
+async function searchOpenLibraryBy(params: Record<string, string>, signal?: AbortSignal): Promise<SearchResult[]> {
+  const fields = 'key,title,author_name,first_publish_year,cover_i,edition_count,subject,isbn,publisher';
+  const qs = Object.entries(params)
+    .map(([k, v]) => `${k}=${q(v)}`)
+    .join('&');
+  const data = await fetchJson<OLResponse>(`https://openlibrary.org/search.json?${qs}&fields=${fields}&limit=8`, { signal });
+  return (data.docs ?? []).map((d) => ({
+    key: `openlibrary:${d.key}`,
+    provider: 'openlibrary',
+    externalId: d.key,
+    category: 'book',
+    title: d.title,
+    year: d.first_publish_year,
+    creator: d.author_name?.[0],
+    coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : undefined,
+  }));
+}
+
+/**
+ * Cover for a book or graphic novel from Open Library: first by ISBN (exact), then by
+ * title + author for each known title variant (English / original before local ones).
+ * The cover may be of an English or original-language edition: any cover beats none.
+ */
+export async function findBookCover(
+  item: { title: string; creator?: string; isbn?: string },
+  titles: string[],
+  signal?: AbortSignal,
+): Promise<SearchResult | undefined> {
+  if (item.isbn) {
+    const hit = (await searchOpenLibraryBy({ q: `isbn:${item.isbn}` }, signal).catch(() => [])).find((r) => r.coverUrl);
+    if (hit) return hit;
+  }
+  for (const title of titles.slice(0, 4)) {
+    const params: Record<string, string> = { title };
+    if (item.creator) params.author = item.creator;
+    const hit = pickBookMatch(await searchOpenLibraryBy(params, signal), titles, item.creator);
+    if (hit) return hit;
+  }
+  return undefined;
 }

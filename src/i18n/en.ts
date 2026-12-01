@@ -148,6 +148,7 @@ const en = {
       tracklist: 'Tracklist',
       source: 'Source',
     },
+    titleAuto: 'Automatic title',
     loadingDetails: 'Loading details…',
     started: 'Started {{date}}',
     finished: 'Finished {{date}}',
@@ -199,7 +200,7 @@ const en = {
     importExport: 'Import & export',
     privacy: 'Privacy & data',
     appearance: 'Appearance',
-    titleLanguage: 'Title language',
+    titleLanguage: 'Language & titles',
     backendMissing: 'Cloud sync is not configured for this build.',
   },
   auth: {
@@ -285,8 +286,15 @@ const en = {
     themeSystem: 'System',
     themeDark: 'Dark',
     themeLight: 'Light',
-    titleLanguageHelp:
-      'Titles are shown in this language when a translation is known; otherwise the catalogue title is used. Search works in any language.',
+    uiLanguage: 'App language',
+    titleModes: 'Titles by category',
+    titleModesHelp:
+      'Choose per category which title you see. When that title is not known, the catalogue title is used. Search works in any language.',
+    mode: {
+      app: 'App language',
+      original: 'Original',
+      en: 'English',
+    },
   },
   io: {
     import: 'Import',

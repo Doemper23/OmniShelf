@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { t } from '@/i18n';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale, t } from '@/i18n';
 import { computeStats } from '@/lib/stats';
 import { furtherStatus, migrateShelf, reducers, TOP_LIST_SIZE, withStatus } from '@/store/shelf';
 import { SearchResult, ShelfItem } from '@/types';
@@ -114,10 +114,26 @@ describe('stats', () => {
 });
 
 describe('i18n', () => {
-  it('interpolates and pluralises, falling back to the key', () => {
+  afterEach(() => setLocale('hu'));
+
+  it('is Hungarian by default and English on request', () => {
+    expect(t('common.items', { count: 3 })).toBe('3 tétel');
+    expect(t('verb.completed.game')).toBe('Kijátszva');
+    expect(t('home.added', { title: 'Dune', status: 'Várólista' })).toBe('„Dune” hozzáadva: Várólista');
+    setLocale('en');
     expect(t('common.items', { count: 1 })).toBe('1 item');
     expect(t('common.items', { count: 3 })).toBe('3 items');
     expect(t('home.added', { title: 'Dune', status: 'Queue' })).toBe('“Dune” added to Queue');
     expect(t('verb.completed.game')).toBe('Played');
+  });
+});
+
+describe('migration to per-category titles', () => {
+  it('drops titleLang pins that came from the search language and marks the items changed', () => {
+    const out = migrateShelf({ items: { a: { ...result(1), id: 'a', sourceKey: 'x', category: 'book', status: 'queue', addedAt: 1, updatedAt: 1, titleLang: 'hu' } as never } }, 3);
+    expect(out.items.a.titleLang).toBeUndefined();
+    expect(out.items.a.updatedAt).toBeGreaterThan(1);
+    const kept = migrateShelf({ items: { a: { ...result(1), id: 'a', status: 'queue', addedAt: 1, updatedAt: 1, titleLang: 'hu' } as never } }, 4);
+    expect(kept.items.a.titleLang).toBe('hu');
   });
 });

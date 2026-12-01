@@ -2,20 +2,22 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { initLocale, t } from '@/i18n';
+import { setLocale, t } from '@/i18n';
 import { track } from '@/lib/analytics';
 import { DEMO, demoSeed, demoSeedNeeded } from '@/lib/demo';
 import { runEnrichment } from '@/lib/enrich';
 import { refreshEntitlements } from '@/lib/monetization';
 import { startSync } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
+import { useSettings } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { useTheme } from '@/theme';
 
-initLocale();
-
 export default function RootLayout() {
   const p = useTheme();
+  const uiLanguage = useSettings((s) => s.uiLanguage);
+  // Idempotent global switch; the keyed tree below remounts so every screen re-reads its strings.
+  setLocale(uiLanguage);
 
   useEffect(() => {
     void useAuth.getState().init();
@@ -47,7 +49,7 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider key={uiLanguage}>
       <StatusBar style={p.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{

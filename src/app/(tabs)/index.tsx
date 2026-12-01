@@ -10,7 +10,7 @@ import { categoryLabel, t } from '@/i18n';
 import { DEMO } from '@/lib/demo';
 import { displayTitle } from '@/lib/languages';
 import { useSearch } from '@/lib/search/useSearch';
-import { useTitleLanguage } from '@/store/settings';
+import { useTitlePrefs } from '@/store/settings';
 import { selectByStatus, useShelf } from '@/store/shelf';
 import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, ShelfItem } from '@/types';
@@ -152,7 +152,7 @@ function Carousel({ items, showStatus }: { items: ShelfItem[]; showStatus?: bool
 /** Wide card for items in progress, with a one-tap "+1" step. */
 function ContinueCard({ item }: { item: ShelfItem }) {
   const p = useTheme();
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const setProgress = useShelf((s) => s.setProgress);
   const ratio = progressRatio(item);
   const pr = item.progress;

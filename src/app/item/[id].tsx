@@ -14,7 +14,7 @@ import { fetchDetails, formatDuration } from '@/lib/details';
 import { displayTitle, TITLE_LANGUAGES } from '@/lib/languages';
 import { limitFor } from '@/lib/monetization';
 import { formatOf, formatsFor } from '@/lib/physical';
-import { useTitleLanguage } from '@/store/settings';
+import { useTitlePrefs } from '@/store/settings';
 import { allTags, topListId, TOP_LIST_SIZE, useShelf } from '@/store/shelf';
 import { hairline, radius, space, type, useTheme, webOnly } from '@/theme';
 import { MediaDetails, ShelfItem, STATUSES, Status } from '@/types';
@@ -23,7 +23,7 @@ export default function ItemScreen() {
   const p = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const item = useShelf((s) => s.items[id]);
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const [note, setNoteDraft] = useState(item?.note ?? '');
   const store = useShelf.getState();
 
@@ -78,9 +78,18 @@ export default function ItemScreen() {
           <Text style={{ ...type.overline, color: p.textMuted }}>{[categoryLabel(item.category), item.year].filter(Boolean).join(' · ')}</Text>
         </View>
         <Text style={{ ...type.title, fontSize: 26, color: p.text }}>{title}</Text>
-        {variants.length ? (
+        {variants.length || item.titleLang ? (
           // Other known titles; tapping one shows the item under that title from now on.
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5), marginTop: space(1) }}>
+            {item.titleLang ? (
+              <Pressable
+                onPress={() => store.setTitleLang(item.id, undefined)}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ paddingHorizontal: space(2.5), paddingVertical: space(1), borderRadius: radius.pill, backgroundColor: p.surfaceAlt, opacity: pressed ? 0.6 : 1 })}
+              >
+                <Text style={{ ...type.label, color: p.text }}>{t('item.titleAuto')}</Text>
+              </Pressable>
+            ) : null}
             {variants.map((l) => (
               <Pressable
                 key={l.code}

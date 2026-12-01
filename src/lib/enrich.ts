@@ -3,15 +3,15 @@ import { useShelf } from '@/store/shelf';
 import { Category, SearchResult, ShelfItem } from '@/types';
 import { ProviderFn } from './search';
 import { searchAniList } from './search/providers/anilist';
-import { searchOpenLibrary } from './search/providers/books';
+import { findBookCover } from './search/providers/books';
 import { resolveCover } from './covers';
 import { searchGames } from './search/providers/games';
 import { searchScreen } from './search/providers/screen';
 import { fetchTitleVariants } from './search/providers/wikidata';
-import { titleSimilarity } from './text';
+import { normalizeTitle, titleSimilarity } from './text';
 
-/** Items still missing a cover are retried after 10 minutes (a catalogue may have been down or unconfigured); others weekly. */
-const RETRY_NO_COVER_MS = 10 * 60 * 1000;
+/** Items still missing a cover are retried after 2 hours (a catalogue may have been down or unconfigured); others weekly. */
+const RETRY_NO_COVER_MS = 2 * 3600 * 1000;
 const RETRY_AFTER_MS = 7 * 24 * 3600 * 1000;
 /** Pause between items to stay polite with free APIs. */
 const DELAY_MS = 350;
@@ -19,62 +19,129 @@ const DELAY_MS = 350;
 const COVER_PROVIDERS: Partial<Record<Category, ProviderFn>> = {
   movie: searchScreen,
   tv: searchScreen,
-  book: searchOpenLibrary,
   comic: searchAniList,
   anime: searchAniList,
   game: searchGames,
   // Albums: MusicBrainz is rate-limited to 1 req/s; albums are rarely imported, skipped for now.
 };
 
-export function needsEnrichment(item: ShelfItem, now = Date.now()): boolean {
-  if (item.enrichedAt && now - item.enrichedAt < (item.coverUrl ? RETRY_AFTER_MS : RETRY_NO_COVER_MS)) return false;
-  return !item.coverUrl || !item.titles;
+/** True when we know at least one other spelling of the title (translation or original). */
+export function hasVariants(item: Pick<ShelfItem, 'title' | 'titles' | 'originalTitle'>): boolean {
+  const own = normalizeTitle(item.title);
+  return !!item.originalTitle || Object.values(item.titles ?? {}).some((t) => normalizeTitle(t) !== own);
 }
 
-/** Best provider match for an item: same category, near-identical title, year within ±1. */
-export function bestMatch(item: ShelfItem, candidates: SearchResult[]): SearchResult | undefined {
+/** An ISBN cover link that may point at nothing (Open Library answers 404 for unknown ISBNs). */
+const isSpeculativeCover = (url?: string) => !!url && url.includes('default=false');
+
+export function needsEnrichment(item: ShelfItem, now = Date.now()): boolean {
+  if (item.enrichedAt && now - item.enrichedAt < (item.coverUrl ? RETRY_AFTER_MS : RETRY_NO_COVER_MS)) return false;
+  return !item.coverUrl || !hasVariants(item) || (isSpeculativeCover(item.coverUrl) && !item.enrichedAt);
+}
+
+/**
+ * Every known title of a work, best for querying English-language catalogues first:
+ * English, original, the catalogue title, then the rest (e.g. Hungarian).
+ */
+export function candidateTitles(item: Pick<ShelfItem, 'title' | 'titles' | 'originalTitle'>): string[] {
+  const all = [item.titles?.en, item.originalTitle, item.title, ...Object.values(item.titles ?? {})];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const t of all) {
+    const n = t ? normalizeTitle(t) : '';
+    if (!t || !n || seen.has(n)) continue;
+    seen.add(n);
+    out.push(t);
+  }
+  return out.slice(0, 5);
+}
+
+/** Best provider match for an item: same category, near-identical title in any known language, year within ±1. */
+export function bestMatch(item: ShelfItem, candidates: SearchResult[], titles: string[] = [item.title]): SearchResult | undefined {
   let best: { r: SearchResult; s: number } | undefined;
   for (const r of candidates) {
     if (r.category !== item.category) continue;
     if (item.year && r.year && Math.abs(item.year - r.year) > 1) continue;
-    const s = titleSimilarity(item.title, r.title) + (r.coverUrl ? 0.01 : 0);
+    const s = Math.max(...titles.map((t) => titleSimilarity(t, r.title))) + (r.coverUrl ? 0.01 : 0);
     if (s >= 0.9 && (!best || s > best.s)) best = { r, s };
   }
   return best?.r;
 }
 
+/** Does this cover link actually resolve? Unknown (offline, blocked by CORS) counts as yes. */
+async function coverResolves(url: string): Promise<boolean> {
+  try {
+    return (await fetch(url, { method: 'HEAD' })).ok;
+  } catch {
+    return true;
+  }
+}
+
 async function enrichOne(item: ShelfItem) {
   const patch: Parameters<ReturnType<typeof useShelf.getState>['enrich']>[1] = {};
-  const tasks: Promise<void>[] = [];
-  if (!item.coverUrl) {
-    tasks.push(
-      (async () => {
-        const provider = COVER_PROVIDERS[item.category];
-        if (provider) {
-          try {
-            const m = bestMatch(item, await provider(item.title));
-            if (m) Object.assign(patch, { coverUrl: m.coverUrl, creator: m.creator, year: m.year });
-          } catch {
-            // fall through to the cover service
-          }
-        }
-        // Albums, games and anything the catalogue had no art for (e.g. a key not configured).
-        if (!patch.coverUrl) patch.coverUrl = await resolveCover(item);
-      })(),
-    );
+
+  // 1. Title variants first: with the English / original title the catalogues find far more.
+  if (!hasVariants(item)) {
+    try {
+      const found = await fetchTitleVariants(item);
+      if (found) Object.assign(patch, { titles: found.titles, originalTitle: found.originalTitle });
+    } catch {
+      // retried later
+    }
   }
-  if (!item.titles) {
-    tasks.push(
-      fetchTitleVariants(item)
-        .then((titles) => {
-          if (titles) patch.titles = titles;
-        })
-        .catch(() => {}),
-    );
+  const known = { ...item, titles: { ...(item.titles ?? {}), ...(patch.titles ?? {}) }, originalTitle: item.originalTitle ?? patch.originalTitle };
+  const titles = candidateTitles(known);
+
+  // 2. Cover. A speculative ISBN link that leads nowhere is replaced.
+  let hasCover = !!item.coverUrl;
+  if (hasCover && isSpeculativeCover(item.coverUrl) && !(await coverResolves(item.coverUrl!))) {
+    hasCover = false;
+    patch.replaceCover = true;
   }
-  await Promise.all(tasks);
+  if (!hasCover) {
+    const found = await findCover(known, titles);
+    if (found) Object.assign(patch, { coverUrl: found.coverUrl, creator: found.creator, year: found.year });
+  }
   // Marks enrichedAt even when nothing was found, so we do not retry immediately.
   useShelf.getState().enrich(item.id, patch);
+}
+
+async function findCover(item: ShelfItem, titles: string[]): Promise<{ coverUrl?: string; creator?: string; year?: number } | undefined> {
+  if (item.category === 'book' || item.category === 'comic') {
+    // Manga first for comics, then Open Library for everything printed.
+    if (item.category === 'comic') {
+      for (const t of titles.slice(0, 3)) {
+        try {
+          const m = bestMatch(item, await searchAniList(t), titles);
+          if (m?.coverUrl) return { coverUrl: m.coverUrl, creator: m.creator, year: m.year };
+        } catch {
+          break;
+        }
+      }
+    }
+    try {
+      const m = await findBookCover({ title: item.title, creator: item.creator, isbn: item.details?.isbn }, titles);
+      if (m?.coverUrl) return { coverUrl: m.coverUrl, creator: m.creator, year: m.year };
+    } catch {
+      // fall through
+    }
+    return undefined;
+  }
+  const provider = COVER_PROVIDERS[item.category];
+  for (const t of titles.slice(0, 3)) {
+    if (provider) {
+      try {
+        const m = bestMatch(item, await provider(t), titles);
+        if (m?.coverUrl) return { coverUrl: m.coverUrl, creator: m.creator, year: m.year };
+      } catch {
+        // try the cover service
+      }
+    }
+    // Albums, games and anything the catalogue had no art for (e.g. a key not configured).
+    const url = await resolveCover({ ...item, title: t });
+    if (url) return { coverUrl: url };
+  }
+  return undefined;
 }
 
 interface EnrichState {

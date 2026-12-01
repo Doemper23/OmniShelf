@@ -5,7 +5,7 @@ import { MediaCard, MediaRow } from '@/components/Media';
 import { Chip, ChipRow, EmptyState, Icon } from '@/components/ui';
 import { categoryLabel, t, TKey } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
-import { useSettings, useTitleLanguage } from '@/store/settings';
+import { useSettings, useTitlePrefs } from '@/store/settings';
 import { allTags, useShelf } from '@/store/shelf';
 import { radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORIES, Category, STATUSES, ShelfItem, Status } from '@/types';
@@ -17,7 +17,7 @@ export default function LibraryScreen() {
   const p = useTheme();
   const params = useLocalSearchParams<{ category?: Category; status?: Status }>();
   const items = useShelf((s) => s.items);
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const view = useSettings((s) => s.libraryView);
   const setView = useSettings((s) => s.setLibraryView);
   const [category, setCategory] = useState<Category | null>(params.category ?? null);

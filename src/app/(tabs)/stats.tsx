@@ -4,7 +4,7 @@ import { Chip } from '@/components/ui';
 import { categoryLabel, formatDate, locale, t } from '@/i18n';
 import { displayTitle } from '@/lib/languages';
 import { computeStats } from '@/lib/stats';
-import { useTitleLanguage } from '@/store/settings';
+import { useTitlePrefs } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 import { CATEGORY_META } from '@/types';
@@ -15,7 +15,7 @@ const CHART_H = 96;
 export default function StatsScreen() {
   const p = useTheme();
   const items = useShelf((s) => s.items);
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const stats = useMemo(() => computeStats(Object.values(items)), [items]);
   const [month, setMonth] = useState<number | null>(null);
   const maxCat = Math.max(1, ...stats.byCategory.map((c) => c.completed));

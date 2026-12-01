@@ -6,9 +6,9 @@ import { track } from '@/lib/analytics';
 import { peekCover } from '@/lib/covers';
 import { findDuplicate } from '@/lib/dedupe';
 import { runEnrichment } from '@/lib/enrich';
-import { displayTitle, secondaryTitle, titleKeys } from '@/lib/languages';
+import { displayTitle, secondaryTitle, TitlePrefs, titleKeys } from '@/lib/languages';
 import { titleSimilarity } from '@/lib/text';
-import { useTitleLanguage } from '@/store/settings';
+import { useTitlePrefs } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { space, type, useTheme } from '@/theme';
 import { CATEGORIES, Category, SearchResult, ShelfItem, Status } from '@/types';
@@ -35,7 +35,7 @@ export function SearchResults({ query, results, loading, interpretedAs, failures
   const p = useTheme();
   const [filter, setFilter] = useState<Category | null>(null);
   const items = useShelf((s) => s.items);
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const all = useMemo(() => Object.values(items), [items]);
   const localMatches = useMemo(() => matchLibrary(all, [query, interpretedAs]), [all, query, interpretedAs]);
 
@@ -122,7 +122,7 @@ function ResultGroup({
   results: SearchResult[];
   expanded: boolean;
   library: ShelfItem[];
-  lang: string;
+  lang: TitlePrefs;
   onSelect: (r: SearchResult, s: Status) => void;
 }) {
   const p = useTheme();

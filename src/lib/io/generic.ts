@@ -1,3 +1,4 @@
+import { guessLanguage } from '@/lib/languages';
 import type { IncomingItem } from '@/store/shelf';
 import { Category, Status } from '@/types';
 import { parseCsv } from './csv';
@@ -299,6 +300,8 @@ export function parseGenericTable(table: Table, fileName: string): ParsedImport 
       sourceKey: key,
       category,
       title,
+      // Record the title under its language when it can be told (e.g. Hungarian), so it is matched and shown correctly.
+      titles: guessLanguage(title) ? { [guessLanguage(title)!]: title } : undefined,
       creator,
       year: intOf(col(row, 'year')),
       coverUrl: isbn ? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false` : undefined,

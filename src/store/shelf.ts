@@ -36,7 +36,7 @@ export interface ShelfState {
   setDetails: (id: string, details: MediaDetails) => void;
   remove: (id: string) => void;
   /** Patch fields that come from enrichment (cover, title variants). */
-  enrich: (id: string, patch: Pick<ShelfItem, 'coverUrl' | 'titles' | 'creator' | 'year'>) => void;
+  enrich: (id: string, patch: Pick<ShelfItem, 'coverUrl' | 'titles' | 'originalTitle' | 'creator' | 'year'> & { replaceCover?: boolean }) => void;
   importItems: (incoming: IncomingItem[], collections?: IncomingCollection[]) => ImportSummary;
 
   createList: (name: string, description?: string) => Collection;
@@ -110,7 +110,7 @@ export const reducers = {
       const merged: ShelfItem = {
         ...existing,
         titles: mergeTitles(existing.titles, r.titles),
-        titleLang: existing.titleLang ?? r.titleLang,
+        originalTitle: existing.originalTitle ?? r.originalTitle,
         coverUrl: existing.coverUrl ?? r.coverUrl,
         creator: existing.creator ?? r.creator,
         year: existing.year ?? r.year,
@@ -127,7 +127,7 @@ export const reducers = {
       title: r.title,
       altTitle: r.altTitle,
       titles: r.titles,
-      titleLang: r.titleLang,
+      originalTitle: r.originalTitle,
       year: r.year,
       creator: r.creator,
       coverUrl: r.coverUrl,
@@ -181,6 +181,7 @@ export const reducers = {
         year: dup.year ?? inc.year,
         details: dup.details ?? inc.details,
         titles: mergeTitles(dup.titles, inc.titles),
+        originalTitle: dup.originalTitle ?? inc.originalTitle,
         addedAt: Math.min(dup.addedAt, inc.addedAt),
       };
       if (JSON.stringify(merged) === JSON.stringify(dup)) summary.unchanged++;
@@ -338,10 +339,11 @@ export const useShelf = create<ShelfState>()(
         set((s) =>
           patchItem(s, id, (item) => ({
             ...item,
-            coverUrl: item.coverUrl ?? patch.coverUrl,
+            coverUrl: patch.replaceCover ? patch.coverUrl : item.coverUrl ?? patch.coverUrl,
             creator: item.creator ?? patch.creator,
             year: item.year ?? patch.year,
             titles: mergeTitles(item.titles, patch.titles),
+            originalTitle: item.originalTitle ?? patch.originalTitle,
             enrichedAt: Date.now(),
             updatedAt: Date.now(),
           })),
@@ -403,7 +405,7 @@ export const useShelf = create<ShelfState>()(
     }),
     {
       name: 'omnishelf-v1',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({ items: s.items, collections: s.collections, pendingDeletes: s.pendingDeletes, ownerId: s.ownerId }),
       migrate: (persisted, version) => migrateShelf(persisted as LegacyState, version) as unknown as ShelfState,
@@ -418,24 +420,37 @@ interface LegacyState {
   pendingDeletes?: PendingDelete[];
 }
 
-/** v1/v2 (want/done + topLists) → v3 (4 statuses + collections). Exported for tests. */
+/**
+ * v1/v2 (want/done + topLists) → v3 (4 statuses + collections) → v4 (titles follow the
+ * per-category setting: the language a search was typed in no longer pins an item's title).
+ * Exported for tests.
+ */
 export function migrateShelf(old: LegacyState, version: number): Pick<ShelfState, 'items' | 'collections' | 'pendingDeletes'> {
+  let state: Pick<ShelfState, 'items' | 'collections' | 'pendingDeletes'>;
   if (version >= 3) {
-    return { items: (old.items ?? {}) as Record<string, ShelfItem>, collections: old.collections ?? {}, pendingDeletes: old.pendingDeletes ?? [] };
+    state = { items: (old.items ?? {}) as Record<string, ShelfItem>, collections: old.collections ?? {}, pendingDeletes: old.pendingDeletes ?? [] };
+  } else {
+    const items: Record<string, ShelfItem> = {};
+    for (const i of Object.values(old.items ?? {})) {
+      const status: Status = i.status === 'done' ? 'completed' : i.status === 'want' ? 'queue' : (i.status as Status);
+      items[i.id] = { ...i, status, updatedAt: i.updatedAt ?? i.finishedAt ?? i.addedAt };
+    }
+    const collections: Record<string, Collection> = {};
+    const now = Date.now();
+    for (const [cat, ids] of Object.entries(old.topLists ?? {}) as [Category, string[]][]) {
+      if (!ids?.length) continue;
+      const id = topListId(cat);
+      collections[id] = { id, kind: 'top10', name: 'Top 10', category: cat, itemIds: ids.filter((x) => items[x]), createdAt: now, updatedAt: now };
+    }
+    state = { items, collections, pendingDeletes: [] };
   }
-  const items: Record<string, ShelfItem> = {};
-  for (const i of Object.values(old.items ?? {})) {
-    const status: Status = i.status === 'done' ? 'completed' : i.status === 'want' ? 'queue' : (i.status as Status);
-    items[i.id] = { ...i, status, updatedAt: i.updatedAt ?? i.finishedAt ?? i.addedAt };
+  if (version < 4) {
+    const now = Date.now();
+    for (const [id, item] of Object.entries(state.items)) {
+      if (item.titleLang) state.items[id] = { ...item, titleLang: undefined, updatedAt: now };
+    }
   }
-  const collections: Record<string, Collection> = {};
-  const now = Date.now();
-  for (const [cat, ids] of Object.entries(old.topLists ?? {}) as [Category, string[]][]) {
-    if (!ids?.length) continue;
-    const id = topListId(cat);
-    collections[id] = { id, kind: 'top10', name: 'Top 10', category: cat, itemIds: ids.filter((x) => items[x]), createdAt: now, updatedAt: now };
-  }
-  return { items, collections, pendingDeletes: [] };
+  return state;
 }
 
 export const selectByStatus = (items: Record<string, ShelfItem>, status: Status, category?: Category) =>

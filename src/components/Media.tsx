@@ -4,7 +4,7 @@ import { ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { categoryLabel, statusLabel, t } from '@/i18n';
 import { displayTitle, secondaryTitle } from '@/lib/languages';
-import { useTitleLanguage } from '@/store/settings';
+import { useTitlePrefs } from '@/store/settings';
 import { hairline, radius, space, type, useTheme } from '@/theme';
 import { CATEGORY_META, Category, ShelfItem, STATUSES, Status } from '@/types';
 import { Artwork } from './Artwork';
@@ -36,7 +36,7 @@ export function StatusPill({ status, category }: { status: Status; category?: Ca
 /** Grid card: the artwork carries it; text is quiet underneath. */
 export function MediaCard({ item, width, showStatus }: { item: ShelfItem; width: number; showStatus?: boolean }) {
   const p = useTheme();
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const title = displayTitle(item, lang);
   const ratio = item.status === 'in_progress' ? progressRatio(item) : undefined;
   return (
@@ -71,7 +71,7 @@ export function MediaCard({ item, width, showStatus }: { item: ShelfItem; width:
 /** Compact list row with a hairline divider. */
 export function MediaRow({ item, prefix, right, onPress }: { item: ShelfItem; prefix?: ReactNode; right?: ReactNode; onPress?: () => void }) {
   const p = useTheme();
-  const lang = useTitleLanguage();
+  const lang = useTitlePrefs();
   const title = displayTitle(item, lang);
   const other = secondaryTitle(item, lang);
   const ratio = item.status === 'in_progress' ? progressRatio(item) : undefined;

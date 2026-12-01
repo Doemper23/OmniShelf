@@ -90,7 +90,8 @@ export async function searchScreen(query: string, signal?: AbortSignal): Promise
   if (proxyEnabled('tmdb')) {
     try {
       const r = await proxySearch('tmdb', query, signal);
-      if (r.length) return r;
+      // TMDB reports the original title as `altTitle` when it differs from the English one.
+      if (r.length) return r.map((x) => ({ ...x, originalTitle: x.originalTitle ?? x.altTitle }));
     } catch (e) {
       if (signal?.aborted) throw e;
     }

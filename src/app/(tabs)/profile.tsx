@@ -9,11 +9,10 @@ import { hasBackend } from '@/lib/backend';
 import { confirmAction } from '@/lib/confirm';
 import { hash } from '@/lib/physical';
 import { signOutSafely } from '@/lib/session';
-import { TITLE_LANGUAGES } from '@/lib/languages';
 import { MONETIZATION_ENABLED } from '@/lib/monetization';
 import { syncNow, useSync } from '@/lib/sync';
 import { useAuth } from '@/store/auth';
-import { useSettings } from '@/store/settings';
+import { UI_LANGUAGES, useSettings } from '@/store/settings';
 import { useShelf } from '@/store/shelf';
 import { hairline, radius, space, TAB_BAR_SPACE, type, useTheme } from '@/theme';
 
@@ -117,14 +116,14 @@ function SignedIn() {
 
 function AppSettings() {
   const p = useTheme();
-  const lang = useSettings((s) => s.titleLanguage);
+  const lang = useSettings((s) => s.uiLanguage);
   const theme = useSettings((s) => s.themeMode);
   return (
     <View style={{ gap: space(4) }}>
       <View>
         <Overline>{t('account.app')}</Overline>
         <ListRow icon="contrast-outline" label={t('profile.appearance')} value={t(`settings.theme${theme[0].toUpperCase()}${theme.slice(1)}` as 'settings.themeDark')} onPress={() => router.push('/settings')} />
-        <ListRow icon="language-outline" label={t('profile.titleLanguage')} value={TITLE_LANGUAGES.find((l) => l.code === lang)?.name} onPress={() => router.push('/settings')} />
+        <ListRow icon="language-outline" label={t('profile.titleLanguage')} value={UI_LANGUAGES.find((l) => l.code === lang)?.name} onPress={() => router.push('/settings')} />
         <ListRow icon="swap-horizontal-outline" label={t('profile.importExport')} onPress={() => router.push('/import-export')} />
         <ListRow icon="shield-checkmark-outline" label={t('profile.privacy')} onPress={() => router.push('/privacy')} last />
       </View>

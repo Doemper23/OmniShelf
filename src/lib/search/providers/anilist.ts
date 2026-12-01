@@ -60,6 +60,7 @@ export async function searchAniList(query: string, signal?: AbortSignal): Promis
       category: m.type === 'ANIME' ? 'anime' : 'comic',
       title,
       altTitle: alt,
+      originalTitle: m.title.romaji || m.title.native || undefined,
       year: m.startDate?.year ?? undefined,
       creator: m.type === 'ANIME' ? m.studios?.nodes?.[0]?.name : m.staff?.nodes?.[0]?.name?.full,
       coverUrl: m.coverImage?.large,

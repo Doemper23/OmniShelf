@@ -44,7 +44,7 @@ interface SearchResponse {
   query?: { search?: { title: string }[] };
 }
 interface Claim {
-  mainsnak?: { datavalue?: { value?: { id?: string; time?: string } | string } };
+  mainsnak?: { datavalue?: { value?: { id?: string; time?: string; text?: string; language?: string } | string } };
 }
 interface Entity {
   id: string;
@@ -109,6 +109,15 @@ function matchedLabel(e: Entity, query: string): { lang: string; value: string }
   return best && (!en || normalizeTitle(best.value) !== normalizeTitle(en)) ? best : undefined;
 }
 
+/** "Title" claim (P1476): the work's title in its original language. */
+export function originalTitleOf(e: Entity): string | undefined {
+  for (const c of e.claims?.P1476 ?? []) {
+    const v = c.mainsnak?.datavalue?.value;
+    if (typeof v === 'object' && v?.text) return v.text;
+  }
+  return undefined;
+}
+
 /** Labels in the languages we keep (plus any extra ones), as a compact lang -> title map. */
 export function pickTitles(e: Entity, extraLangs: string[] = []): TitleMap {
   const out: TitleMap = {};
@@ -159,7 +168,7 @@ export async function resolveWithWikidata(
       title,
       altTitle: local && local !== title ? local : undefined,
       titles: pickTitles(e, [userLang, ...(matched ? [matched.lang] : [])]),
-      // The user typed a title in this language: show the work under that title.
+      originalTitle: originalTitleOf(e),
       titleLang: matched?.lang,
       year: claimYear(e),
       popularity: 0.3,
@@ -176,21 +185,22 @@ export async function resolveWithWikidata(
 export async function fetchTitleVariants(
   item: { title: string; category: Category; year?: number },
   signal?: AbortSignal,
-): Promise<TitleMap | undefined> {
+): Promise<{ titles: TitleMap; originalTitle?: string } | undefined> {
   const ids = await searchWorks(item.title, 6, signal);
   if (!ids.length) return undefined;
   const data = await fetchJson<EntitiesResponse>(
     `${API}?action=wbgetentities&ids=${ids.join('|')}&props=labels|claims&languages=${TITLE_LANGUAGE_CODES.join('|')}&format=json&origin=*`,
     { signal },
   );
-  let best: { titles: TitleMap; score: number } | undefined;
+  let best: { found: { titles: TitleMap; originalTitle?: string }; score: number } | undefined;
   for (const id of ids) {
     const e = data.entities?.[id];
     if (!e || categoryFromClasses(claimIds(e, 'P31')) !== item.category) continue;
     const year = claimYear(e);
-    if (item.year && year && Math.abs(item.year - year) > 1) continue;
+    // A book's year is often a local edition's, so only the other categories are checked against it.
+    if (item.category !== 'book' && item.year && year && Math.abs(item.year - year) > 1) continue;
     const score = Math.max(0, ...Object.values(e.labels ?? {}).map((l) => titleSimilarity(item.title, l.value)));
-    if (score >= 0.85 && (!best || score > best.score)) best = { titles: pickTitles(e), score };
+    if (score >= 0.85 && (!best || score > best.score)) best = { found: { titles: pickTitles(e), originalTitle: originalTitleOf(e) }, score };
   }
-  return best?.titles;
+  return best?.found;
 }
