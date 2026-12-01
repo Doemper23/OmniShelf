@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { track } from '@/lib/analytics';
 import { normalizeUsername } from '@/lib/authValidation';
-import { callFunction, hasBackend, supabase } from '@/lib/backend';
+import { callFunction, hasBackend, setNextSignInRemember, supabase } from '@/lib/backend';
+import { claimLibrary } from '@/lib/ownership';
 
 export interface AuthUser {
   id: string;
@@ -35,9 +36,10 @@ interface AuthState {
   user: AuthUser | null;
   profile: Profile | null;
   init: () => Promise<void>;
-  signInEmail: (email: string, password: string) => Promise<void>;
+  /** `remember`: keep the session on this device (default) or only until the browser/app is closed. */
+  signInEmail: (email: string, password: string, remember?: boolean) => Promise<void>;
   /** Returns true when the address must be confirmed before signing in. */
-  signUpEmail: (email: string, password: string, displayName: string) => Promise<boolean>;
+  signUpEmail: (email: string, password: string, displayName: string, remember?: boolean) => Promise<boolean>;
   resendConfirmation: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   /** Used from the reset link (no current password) and from settings (with it). */
@@ -99,6 +101,8 @@ export const useAuth = create<AuthState>()((set, get) => ({
     sb.auth.onAuthStateChange((_event, session) => {
       const user = toUser(session?.user);
       const changed = user?.id !== get().user?.id;
+      // Bind the on-device library to this account before anything (sync) looks at it.
+      if (user && changed) void claimLibrary(user.id);
       set({ user, ...(changed ? { profile: null } : {}) });
       if (user && changed) void get().loadProfile();
     });
@@ -114,23 +118,36 @@ export const useAuth = create<AuthState>()((set, get) => ({
       Linking.addEventListener('url', ({ url }) => void exchangeFromUrl(url));
     }
     const { data } = await sb.auth.getSession();
+    if (data.session?.user && data.session.user.id !== get().user?.id) void claimLibrary(data.session.user.id);
     set({ ready: true, user: toUser(data.session?.user) });
     if (data.session) void get().loadProfile();
   },
 
-  signInEmail: async (email, password) => {
-    const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
-    if (error) throw error;
+  signInEmail: async (email, password, remember = true) => {
+    setNextSignInRemember(remember);
+    try {
+      const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw error;
+    } finally {
+      setNextSignInRemember(null);
+    }
     track('sign_in', { method: 'email' });
   },
 
-  signUpEmail: async (email, password, displayName) => {
-    const { data, error } = await supabase().auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { display_name: displayName.trim() }, emailRedirectTo: authRedirect('/profile') },
-    });
-    if (error) throw error;
+  signUpEmail: async (email, password, displayName, remember = true) => {
+    setNextSignInRemember(remember);
+    let data;
+    try {
+      const res = await supabase().auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { display_name: displayName.trim() }, emailRedirectTo: authRedirect('/profile') },
+      });
+      if (res.error) throw res.error;
+      data = res.data;
+    } finally {
+      setNextSignInRemember(null);
+    }
     // With "confirm email" on, Supabase returns no session (and, for an existing address, a user without identities).
     return !data.session;
   },

@@ -68,7 +68,7 @@ export default function ItemScreen() {
         <View style={[StyleSheet.absoluteFill, { backgroundColor: p.bg, opacity: item.coverUrl ? (p.scheme === 'light' ? 0.35 : 0.55) : 1 }]} />
         <LinearGradient colors={[p.bg + '00', p.bg]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 }} />
         <View style={{ marginBottom: space(4), shadowColor: '#000', shadowOpacity: p.scheme === 'light' ? 0.18 : 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 14 }, elevation: 10 }}>
-          <Artwork category={item.category} title={title} uri={item.coverUrl} width={item.category === 'album' ? 180 : 150} />
+          <Artwork category={item.category} title={title} uri={item.coverUrl} year={item.year} creator={item.creator} width={item.category === 'album' ? 180 : 150} />
         </View>
       </View>
 

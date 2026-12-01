@@ -17,7 +17,7 @@ OmniShelf doesn't try to replace any one review site. It gives you a single libr
 | Details | A unified media model with synopsis, genres, runtime, seasons/episodes, pages/ISBN/publisher, chapters/volumes, platforms/developer, and album tracklists. |
 | Import / export | Letterboxd (ZIP/CSV), Goodreads CSV (to-read/currently-reading/read/DNF), OmniShelf JSON/CSV. Duplicates are merged across languages, and an item's status only ever moves forward. Full JSON backup and spreadsheet CSV export. |
 | Title languages | Up to 12 stored title variants per item; you choose the display language. |
-| Accounts & profiles | Email + password sign-up (name, password strength check, email confirmation), sign-in, forgot/reset password, private profile (name, @username, bio, initials avatar, member since, totals), profile editing, email and password change, sign-out, in-app account deletion. Apple/Google buttons appear only when listed in `EXPO_PUBLIC_AUTH_PROVIDERS`. The library also works without an account, and on sign-in the local library is synced up. Real-time sync across devices. |
+| Accounts & profiles | Email + password sign-up (name, password strength check, email confirmation), sign-in, forgot/reset password, private profile (name, @username, bio, initials avatar, member since, totals), profile editing, email and password change, sign-out, in-app account deletion. Apple/Google buttons appear only when listed in `EXPO_PUBLIC_AUTH_PROVIDERS`. The library also works without an account, and on sign-in the local library is synced up. Real-time sync across devices. "Stay signed in on this device" (on by default) keeps the session in persistent storage; turning it off keeps it for the current browser session only. A device's local library belongs to one account: signing in as someone else clears the previous account's local copy first, and signing out syncs, then clears it. Recognising a user by IP or device without a session is deliberately not supported (insecure). |
 | Privacy | Opt-in anonymous analytics, privacy policy link, data export, in-app account deletion, clearing local data. |
 | Design | Light-first, content-first minimal UI: white canvas, hairline separators instead of boxes and shadows, a strong type scale, monochrome primary actions, a floating translucent tab bar, bento-style stats and spring motion. Dark and System modes are opt-in (Profile → Appearance). Mixed cover shapes are shown whole in uniform frames over a blurred backdrop. |
 | i18n | Every UI string lives in `src/i18n/en.ts` and goes through `t()`, with plurals and interpolation. Adding a language means adding one file. |
@@ -33,6 +33,18 @@ OmniShelf doesn't try to replace any one review site. It gives you a single libr
 | Music | MusicBrainz + Cover Art Archive | client | – |
 | Anime | AniList | client | – |
 | Cross-language titles | Wikidata | client | – |
+
+### Covers
+
+Every item gets a cover through a fixed chain, so nothing shows an empty box:
+
+1. the catalogue's own cover from the search result;
+2. the cover service (`media-proxy`, op `cover`, cached 30 days, misses 2 days): **albums** iTunes → Deezer, **games** IGDB (when keys are set) → Steam portrait art, **films / series / anime** TMDB;
+3. a generated cover (deterministic gradient + title + category), which is also the fallback when an image fails to load.
+
+Wikipedia infobox images were evaluated and rejected: they are non-free files and the API does not return them.
+
+> The iTunes, Deezer and Steam sources are **unofficial / non-commercial-use** fallbacks. Replace them with licensed sources (IGDB partnership, TMDB commercial licence, a music metadata licence) before monetising.
 
 Keyed catalogues go through the `media-proxy` Edge Function, which does three things:
 - keeps the keys out of the app bundle;

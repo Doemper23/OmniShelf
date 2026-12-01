@@ -190,6 +190,7 @@ const en = {
     localOnly: 'Not signed in — your library lives on this device only.',
     signIn: 'Sign in / create account',
     signOut: 'Sign out',
+    signOutConfirm: 'Sign out? Your library stays safe in your account and comes back when you sign in.',
     sync: 'Sync',
     syncing: 'Syncing…',
     syncedAt: 'Synced {{time}}',
@@ -228,7 +229,9 @@ const en = {
     checkEmail: 'We sent a confirmation link to {{email}}. Open it to activate your account, then sign in.',
     resend: 'Resend email',
     resent: 'Sent again.',
-    terms: 'By continuing you agree to the Privacy Policy.',
+    terms: 'Creating an account stores your library and profile on our servers (EU, Frankfurt) so it syncs across your devices. By continuing you agree to the Privacy Policy.',
+    stay: 'Stay signed in on this device',
+    stayHelp: 'You will not have to sign in again here. Turn this off on shared computers.',
     localNote: 'Your library works without an account too. When you sign in, what you have on this device is added to your account.',
     pw: {
       weak: 'Weak',

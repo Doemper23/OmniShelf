@@ -205,6 +205,8 @@ export function PickUp({ item, title, origin, onOpen, onClose }: Props) {
             category={item.category}
             title={title}
             uri={item.coverUrl}
+            year={item.year}
+            creator={item.creator}
             width={faceW - (isCase ? 8 : 0)}
             aspect={(faceW - (isCase ? 8 : 0)) / (faceH - (isCase ? 20 : 0))}
             rounded={isCase ? 6 : 0}

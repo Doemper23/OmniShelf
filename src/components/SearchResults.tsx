@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { categoryLabel, statusLabel, t } from '@/i18n';
 import { track } from '@/lib/analytics';
+import { peekCover } from '@/lib/covers';
 import { findDuplicate } from '@/lib/dedupe';
 import { runEnrichment } from '@/lib/enrich';
 import { displayTitle, secondaryTitle, titleKeys } from '@/lib/languages';
@@ -49,7 +50,7 @@ export function SearchResults({ query, results, loading, interpretedAs, failures
     const existing = findDuplicate(all, { ...r, sourceKey: r.key });
     const store = useShelf.getState();
     // For an item already in the library this also fills in a missing cover or details.
-    store.addFromResult(r, status);
+    store.addFromResult({ ...r, coverUrl: r.coverUrl ?? peekCover(r) }, status);
     if (existing) store.setStatus(existing.id, status);
     haptic();
     track('item_added', { category: r.category, status, source: r.provider });
@@ -144,7 +145,7 @@ function ResultGroup({
         const other = secondaryTitle(r, lang);
         return (
           <View key={r.key} style={{ flexDirection: 'row', gap: space(3), paddingHorizontal: space(4), paddingVertical: space(2.5) }}>
-            <Artwork category={r.category} title={title} uri={r.coverUrl} width={56} aspect={2 / 3} rounded={8} />
+            <Artwork category={r.category} title={title} uri={r.coverUrl} year={r.year} creator={r.creator} width={56} aspect={2 / 3} rounded={8} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text numberOfLines={2} style={{ ...type.body, fontWeight: '700', color: p.text }}>
                 {title}

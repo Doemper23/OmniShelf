@@ -4,6 +4,7 @@ import { Category, SearchResult, ShelfItem } from '@/types';
 import { ProviderFn } from './search';
 import { searchAniList } from './search/providers/anilist';
 import { searchOpenLibrary } from './search/providers/books';
+import { resolveCover } from './covers';
 import { searchGames } from './search/providers/games';
 import { searchScreen } from './search/providers/screen';
 import { fetchTitleVariants } from './search/providers/wikidata';
@@ -45,14 +46,21 @@ export function bestMatch(item: ShelfItem, candidates: SearchResult[]): SearchRe
 async function enrichOne(item: ShelfItem) {
   const patch: Parameters<ReturnType<typeof useShelf.getState>['enrich']>[1] = {};
   const tasks: Promise<void>[] = [];
-  if (!item.coverUrl && COVER_PROVIDERS[item.category]) {
+  if (!item.coverUrl) {
     tasks.push(
-      COVER_PROVIDERS[item.category]!(item.title)
-        .then((rs) => {
-          const m = bestMatch(item, rs);
-          if (m) Object.assign(patch, { coverUrl: m.coverUrl, creator: m.creator, year: m.year });
-        })
-        .catch(() => {}),
+      (async () => {
+        const provider = COVER_PROVIDERS[item.category];
+        if (provider) {
+          try {
+            const m = bestMatch(item, await provider(item.title));
+            if (m) Object.assign(patch, { coverUrl: m.coverUrl, creator: m.creator, year: m.year });
+          } catch {
+            // fall through to the cover service
+          }
+        }
+        // Albums, games and anything the catalogue had no art for (e.g. a key not configured).
+        if (!patch.coverUrl) patch.coverUrl = await resolveCover(item);
+      })(),
     );
   }
   if (!item.titles) {

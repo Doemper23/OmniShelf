@@ -43,7 +43,7 @@ async function cached<T>(key: string, ttlSeconds: number, load: () => Promise<T>
 }
 
 // ---------------------------------------------------------------- rate limit
-// Best-effort, per isolate: 60 requests / minute / IP. Cache hits are cheap anyway.
+// Best-effort, per isolate: 240 requests / minute / IP (cover enrichment sends bursts). Cache hits are cheap.
 const hits = new Map<string, { n: number; reset: number }>();
 function limited(ip: string): boolean {
   const now = Date.now();
@@ -53,7 +53,7 @@ function limited(ip: string): boolean {
     return false;
   }
   h.n++;
-  return h.n > 60;
+  return h.n > 240;
 }
 
 const yearOf = (d?: string | number | null) => {
@@ -178,6 +178,94 @@ async function igdbById(id: string) {
   return g ? igdbDetails(g) : undefined;
 }
 
+// ---------------------------------------------------------------- covers
+// Best available cover for an item that no search result could supply one for.
+// albums: iTunes -> Deezer, games: IGDB (if configured) -> Steam, film/series/anime: TMDB.
+const normT = (x: string) =>
+  x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(the|a|an) /, '');
+/** Same title, or one is the other plus an edition/subtitle suffix. */
+const similarTitle = (a: string, b: string) => {
+  const x = normT(a);
+  const y = normT(b);
+  return !!x && !!y && (x === y || y.startsWith(x + ' ') || x.startsWith(y + ' '));
+};
+const samePerson = (a: string, b: string) => {
+  const x = normT(a);
+  const y = normT(b);
+  return !!x && !!y && (x.includes(y) || y.includes(x));
+};
+async function getJson(url: string): Promise<any> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error(`${new URL(url).host} ${res.status}`);
+  return res.json();
+}
+
+async function itunesAlbumCover(title: string, creator?: string) {
+  const term = encodeURIComponent(`${title} ${creator ?? ''}`.trim());
+  const d = await getJson(`https://itunes.apple.com/search?term=${term}&entity=album&limit=8`);
+  const hit = (d.results ?? []).find((r: any) => similarTitle(title, r.collectionName ?? '') && (!creator || samePerson(r.artistName ?? '', creator)));
+  return (hit?.artworkUrl100 as string | undefined)?.replace(/\/\d+x\d+bb\.(jpg|png)$/, '/600x600bb.$1');
+}
+
+async function deezerAlbumCover(title: string, creator?: string) {
+  const term = encodeURIComponent(`${title} ${creator ?? ''}`.trim());
+  const d = await getJson(`https://api.deezer.com/search/album?q=${term}&limit=8`);
+  const hit = (d.data ?? []).find((r: any) => similarTitle(title, r.title ?? '') && (!creator || samePerson(r.artist?.name ?? '', creator)));
+  return hit?.cover_big as string | undefined;
+}
+
+async function steamCover(title: string) {
+  const d = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=english&cc=us`);
+  const hits = (d.items ?? []).filter((i: any) => i.type === 'app' && similarTitle(title, i.name ?? '')).slice(0, 3);
+  for (const h of hits) {
+    // Portrait capsule art only; not every app has it.
+    const url = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${h.id}/library_600x900.jpg`;
+    const head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (head?.ok) return url;
+  }
+}
+
+async function igdbCover(title: string, year?: number) {
+  const hits = await igdbSearch(title);
+  return hits.find((r) => similarTitle(title, r.title) && (!year || !r.year || Math.abs(r.year - year) <= 1) && r.coverUrl)?.coverUrl;
+}
+
+async function tmdbCover(category: string, title: string, year?: number) {
+  const hits = await tmdbSearch(title);
+  const ok = (r: SearchResult) =>
+    (category === 'anime' ? true : r.category === category) &&
+    (similarTitle(title, r.title) || (!!r.altTitle && similarTitle(title, r.altTitle))) &&
+    (!year || !r.year || Math.abs(r.year - year) <= 1);
+  return hits.find((r) => ok(r) && r.coverUrl)?.coverUrl;
+}
+
+async function findCover(category: string, title: string, year?: number, creator?: string): Promise<string | undefined> {
+  const attempts: (() => Promise<string | undefined>)[] = [];
+  if (category === 'album') attempts.push(() => itunesAlbumCover(title, creator), () => deezerAlbumCover(title, creator));
+  if (category === 'game') {
+    if (Deno.env.get('TWITCH_CLIENT_ID') && Deno.env.get('TWITCH_CLIENT_SECRET')) attempts.push(() => igdbCover(title, year));
+    attempts.push(() => steamCover(title));
+  }
+  if (['movie', 'tv', 'anime'].includes(category) && Deno.env.get('TMDB_API_KEY')) attempts.push(() => tmdbCover(category, title, year));
+  for (const attempt of attempts) {
+    try {
+      const url = await attempt();
+      if (url) return url;
+    } catch (e) {
+      console.error('cover source failed', e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+/** Found covers are kept 30 days, misses 2 days (a catalogue may add art later). */
+async function cachedCover(key: string, load: () => Promise<string | undefined>): Promise<string | undefined> {
+  const { data } = await db.from('api_cache').select('payload,expires_at').eq('key', key).maybeSingle();
+  if (data && new Date(data.expires_at) > new Date()) return (data.payload as { url: string | null }).url ?? undefined;
+  const url = await load();
+  await db.from('api_cache').upsert({ key, payload: { url: url ?? null }, expires_at: new Date(Date.now() + (url ? 30 : 2) * 86400_000).toISOString() });
+  return url;
+}
+
 // ---------------------------------------------------------------- handler
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -185,7 +273,7 @@ Deno.serve(async (req) => {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
   if (limited(ip)) return json({ error: 'rate limited' }, 429);
 
-  let body: { op?: string; provider?: string; query?: string; id?: string };
+  let body: { op?: string; provider?: string; query?: string; id?: string; category?: string; title?: string; year?: number; creator?: string };
   try {
     body = await req.json();
   } catch {
@@ -196,6 +284,15 @@ Deno.serve(async (req) => {
   const id = (body.id ?? '').slice(0, 40);
 
   try {
+    if (op === 'cover') {
+      const title = (body.title ?? '').trim().slice(0, 120);
+      const category = (body.category ?? '').slice(0, 10);
+      const creator = (body.creator ?? '').trim().slice(0, 80) || undefined;
+      const year = typeof body.year === 'number' ? body.year : undefined;
+      if (title.length < 2 || !['movie', 'tv', 'anime', 'game', 'album'].includes(category)) return json({ error: 'unsupported request' }, 400);
+      const key = `cover:${category}:${normT(title)}:${year ?? ''}:${normT(creator ?? '')}`;
+      return json({ coverUrl: (await cachedCover(key, () => findCover(category, title, year, creator))) ?? null });
+    }
     if (op === 'search' && query.length >= 2) {
       const norm = query.toLowerCase();
       if (provider === 'tmdb') return json({ results: await cached(`tmdb:s:${norm}`, 86400, () => tmdbSearch(query)) });

@@ -19,6 +19,9 @@ export interface ShelfState {
   items: Record<string, ShelfItem>;
   collections: Record<string, Collection>;
   pendingDeletes: PendingDelete[];
+  /** Account this on-device library belongs to (undefined = built without an account). */
+  ownerId?: string;
+  setOwner: (id: string | undefined) => void;
 
   addFromResult: (r: SearchResult, status?: Status) => ShelfItem;
   setStatus: (id: string, status: Status) => void;
@@ -270,6 +273,8 @@ export const useShelf = create<ShelfState>()(
       items: {},
       collections: {},
       pendingDeletes: [],
+      ownerId: undefined,
+      setOwner: (ownerId) => set((s) => (s.ownerId === ownerId ? s : { ownerId })),
 
       addFromResult: (r, status = 'queue') => {
         const { items, item } = reducers.add(get(), r, status);
@@ -400,7 +405,7 @@ export const useShelf = create<ShelfState>()(
       name: 'omnishelf-v1',
       version: 3,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ items: s.items, collections: s.collections, pendingDeletes: s.pendingDeletes }),
+      partialize: (s) => ({ items: s.items, collections: s.collections, pendingDeletes: s.pendingDeletes, ownerId: s.ownerId }),
       migrate: (persisted, version) => migrateShelf(persisted as LegacyState, version) as unknown as ShelfState,
     },
   ),

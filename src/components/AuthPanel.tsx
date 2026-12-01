@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Switch, Text, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { t, TKey } from '@/i18n';
 import { authErrorKey, checkPassword, isValidEmail } from '@/lib/authValidation';
@@ -59,6 +59,7 @@ export function AuthPanel({ initialMode = 'signIn' }: { initialMode?: 'signIn' |
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export function AuthPanel({ initialMode = 'signIn' }: { initialMode?: 'signIn' |
 
   const submitSignIn = () => {
     if (!emailOk) return setError(t('auth.invalidEmail'));
-    void run('email', () => auth.signInEmail(email, password));
+    void run('email', () => auth.signInEmail(email, password, remember));
   };
   const submitSignUp = () => {
     if (!name.trim()) return setError(t('auth.nameRequired'));
@@ -89,7 +90,7 @@ export function AuthPanel({ initialMode = 'signIn' }: { initialMode?: 'signIn' |
     if (!pw.ok) return setError(t('auth.pw.rules'));
     if (password !== confirm) return setError(t('auth.pw.mismatch'));
     void run('email', async () => {
-      const needsConfirm = await auth.signUpEmail(email, password, name);
+      const needsConfirm = await auth.signUpEmail(email, password, name, remember);
       if (needsConfirm) setMode('checkEmail');
     });
   };
@@ -181,6 +182,14 @@ export function AuthPanel({ initialMode = 'signIn' }: { initialMode?: 'signIn' |
           <PasswordInput value={confirm} onChangeText={setConfirm} placeholder={t('auth.confirmPassword')} autoComplete="new-password" onSubmitEditing={submitSignUp} />
         </>
       ) : null}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(3), marginTop: space(1) }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ ...type.label, color: p.text }}>{t('auth.stay')}</Text>
+          <Text style={{ ...type.caption, color: p.textMuted, lineHeight: 16 }}>{t('auth.stayHelp')}</Text>
+        </View>
+        <Switch value={remember} onValueChange={setRemember} trackColor={{ true: p.ink, false: p.border }} accessibilityLabel={t('auth.stay')} />
+      </View>
 
       <Button
         label={mode === 'signIn' ? t('auth.signIn') : t('auth.signUp')}

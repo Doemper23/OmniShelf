@@ -46,7 +46,7 @@ export function MediaCard({ item, width, showStatus }: { item: ShelfItem; width:
       accessibilityLabel={`${title}, ${categoryLabel(item.category)}, ${statusLabel(item.status, item.category)}`}
       style={({ pressed }) => ({ width, transform: [{ scale: pressed ? 0.97 : 1 }] })}
     >
-      <Artwork category={item.category} title={title} uri={item.coverUrl} width={width} aspect={2 / 3} rounded={radius.md} />
+      <Artwork category={item.category} title={title} uri={item.coverUrl} year={item.year} creator={item.creator} width={width} aspect={2 / 3} rounded={radius.md} />
       {ratio != null ? (
         <View style={{ marginTop: space(2) }}>
           <ProgressBar value={ratio} height={3} />
@@ -82,7 +82,7 @@ export function MediaRow({ item, prefix, right, onPress }: { item: ShelfItem; pr
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space(3.5), paddingVertical: space(3), paddingHorizontal: space(5), backgroundColor: pressed ? p.surfaceAlt : 'transparent' })}
     >
       {prefix}
-      <Artwork category={item.category} title={title} uri={item.coverUrl} width={46} aspect={2 / 3} rounded={radius.sm - 2} />
+      <Artwork category={item.category} title={title} uri={item.coverUrl} year={item.year} creator={item.creator} width={46} aspect={2 / 3} rounded={radius.sm - 2} />
       <View style={{ flex: 1, gap: 3, paddingVertical: 2, borderBottomWidth: hairline, borderBottomColor: 'transparent' }}>
         <Text numberOfLines={1} style={{ ...type.body, fontWeight: '600', color: p.text }}>
           {title}

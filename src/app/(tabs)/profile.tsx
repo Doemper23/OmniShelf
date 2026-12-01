@@ -6,7 +6,9 @@ import { Button, Card, Icon, ListRow, Muted, Overline } from '@/components/ui';
 import { formatDate, t } from '@/i18n';
 import { initials } from '@/lib/authValidation';
 import { hasBackend } from '@/lib/backend';
+import { confirmAction } from '@/lib/confirm';
 import { hash } from '@/lib/physical';
+import { signOutSafely } from '@/lib/session';
 import { TITLE_LANGUAGES } from '@/lib/languages';
 import { MONETIZATION_ENABLED } from '@/lib/monetization';
 import { syncNow, useSync } from '@/lib/sync';
@@ -107,7 +109,7 @@ function SignedIn() {
         <Overline>{t('account.profileTitle')}</Overline>
         <ListRow icon="person-outline" label={t('account.editProfile')} onPress={() => router.push('/account')} />
         <ListRow icon="key-outline" label={t('account.security')} value={user.email} onPress={() => router.push('/account')} />
-        <ListRow icon="log-out-outline" label={t('profile.signOut')} onPress={() => void useAuth.getState().signOut()} last />
+        <ListRow icon="log-out-outline" label={t('profile.signOut')} onPress={() => confirmAction(t('profile.signOutConfirm'), () => void signOutSafely(), t('profile.signOut'))} last />
       </View>
     </View>
   );

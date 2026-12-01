@@ -162,7 +162,7 @@ function ContinueCard({ item }: { item: ShelfItem }) {
       onPress={() => openItem(item.id)}
       style={({ pressed }) => ({ width: 280, flexDirection: 'row', gap: space(3.5), padding: space(3), borderRadius: radius.lg, backgroundColor: p.surface, borderWidth: hairline * 2, borderColor: p.border, transform: [{ scale: pressed ? 0.98 : 1 }] })}
     >
-      <Artwork category={item.category} title={item.title} uri={item.coverUrl} width={64} aspect={2 / 3} rounded={radius.sm} />
+      <Artwork category={item.category} title={item.title} uri={item.coverUrl} year={item.year} creator={item.creator} width={64} aspect={2 / 3} rounded={radius.sm} />
       <View style={{ flex: 1, justifyContent: 'space-between' }}>
         <View>
           <Text numberOfLines={2} style={{ ...type.label, color: p.text }}>

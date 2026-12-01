@@ -15,13 +15,44 @@ export const hasBackend = !!(SUPABASE_URL && SUPABASE_KEY);
 
 const isSSR = Platform.OS === 'web' && typeof window === 'undefined';
 
+// "Stay signed in on this device": the session lives in persistent storage (survives closing the
+// browser/app) or, when the user opts out, only for the current browser session / app run.
+const memory = new Map<string, string>();
+const ephemeral = {
+  get: (k: string) => (Platform.OS === 'web' && typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(k) : (memory.get(k) ?? null)),
+  set: (k: string, v: string) => (Platform.OS === 'web' && typeof sessionStorage !== 'undefined' ? sessionStorage.setItem(k, v) : void memory.set(k, v)),
+  remove: (k: string) => (Platform.OS === 'web' && typeof sessionStorage !== 'undefined' ? sessionStorage.removeItem(k) : void memory.delete(k)),
+};
+let nextSignInRemember: boolean | null = null;
+/** Set around a sign-in call to choose where its session is stored; token refreshes keep their place. */
+export function setNextSignInRemember(v: boolean | null) {
+  nextSignInRemember = v;
+}
+const authStorage = {
+  getItem: async (k: string) => (await AsyncStorage.getItem(k)) ?? ephemeral.get(k),
+  setItem: async (k: string, v: string) => {
+    const persistent = nextSignInRemember ?? ((await AsyncStorage.getItem(k)) !== null || ephemeral.get(k) === null);
+    if (persistent) {
+      await AsyncStorage.setItem(k, v);
+      ephemeral.remove(k);
+    } else {
+      ephemeral.set(k, v);
+      await AsyncStorage.removeItem(k);
+    }
+  },
+  removeItem: async (k: string) => {
+    await AsyncStorage.removeItem(k);
+    ephemeral.remove(k);
+  },
+};
+
 let client: SupabaseClient | null = null;
 
 export function supabase(): SupabaseClient {
   if (!hasBackend) throw new Error('Supabase is not configured');
   client ??= createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: {
-      storage: isSSR ? undefined : AsyncStorage,
+      storage: isSSR ? undefined : authStorage,
       autoRefreshToken: true,
       persistSession: !isSSR,
       detectSessionInUrl: false,

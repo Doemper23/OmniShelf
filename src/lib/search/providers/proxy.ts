@@ -7,7 +7,7 @@ import { MediaDetails, SearchResult } from '@/types';
  * (shared across users, which also keeps us inside the providers' rate limits), and
  * results come back already mapped to the unified SearchResult shape.
  */
-export type ProxyProvider = 'tmdb' | 'igdb';
+export type ProxyProvider = 'tmdb' | 'igdb' | 'cover';
 
 export const proxyAvailable = hasBackend;
 
@@ -29,6 +29,16 @@ export async function proxySearch(provider: ProxyProvider, query: string, signal
   if (!proxyEnabled(provider)) return [];
   const res = await guarded(provider, () => callFunction<{ results: SearchResult[] }>('media-proxy', { op: 'search', provider, query }, signal), signal);
   return res.results ?? [];
+}
+
+/** Best cover for an item that search could not supply one for (albums, games, films/series/anime). */
+export async function proxyCover(
+  spec: { category: string; title: string; year?: number; creator?: string },
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if (!proxyEnabled('cover')) return undefined;
+  const res = await guarded('cover', () => callFunction<{ coverUrl: string | null }>('media-proxy', { op: 'cover', ...spec }, signal), signal);
+  return res.coverUrl ?? undefined;
 }
 
 export async function proxyDetails(provider: ProxyProvider, externalId: string, signal?: AbortSignal): Promise<MediaDetails | undefined> {

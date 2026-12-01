@@ -6,6 +6,8 @@ import { useAuth } from '@/store/auth';
 import { useShelf } from '@/store/shelf';
 import { Collection, ShelfItem } from '@/types';
 import { hasBackend, supabase } from './backend';
+import { libraryReady } from './ownership';
+import { cursorKey } from './syncCursor';
 
 /**
  * Local-first sync. The device store is the source of truth for the UI; the cloud
@@ -33,7 +35,6 @@ interface SyncState {
 }
 export const useSync = create<SyncState>(() => ({ status: hasBackend ? 'idle' : 'disabled' }));
 
-const cursorKey = (uid: string) => `omnishelf-sync-${uid}`;
 interface Cursor {
   pulledAt: string;
   pushedAt: number;
@@ -83,6 +84,7 @@ async function doSync() {
   if (!user) return;
   useSync.setState({ status: 'syncing', error: undefined });
   try {
+    await libraryReady(user.id);
     const sb = supabase();
     const cursor = await readCursor(user.id);
     const startedAt = Date.now();
