@@ -293,9 +293,10 @@ const en = {
     importHelp:
       'Bring your lists from other apps. Duplicates are merged, even if the title is in another language.',
     importSources:
-      '• Letterboxd: Settings → Data → Export your data (pick the ZIP)\n• Goodreads: My Books → Import and export → Export Library\n• An OmniShelf backup (JSON or CSV)',
+      '• Letterboxd: Settings → Data → Export your data (pick the ZIP)\n• Goodreads: My Books → Import and export → Export Library\n• Moly.hu or any book list as CSV, JSON or XML (columns such as Cím, Szerző, Polc, Értékelés, ISBN are recognised)\n• An OmniShelf backup (JSON or CSV)',
     chooseFile: 'Choose file…',
-    found: '{{total}} item(s) found: {{queue}} queued, {{progress}} in progress, {{done}} completed.',
+    columnsUsed: 'Columns recognised: {{columns}}',
+    found: '{{total}} item(s) found: {{queue}} queued, {{progress}} in progress, {{done}} completed, {{dropped}} dropped.',
     result: '{{added}} added, {{updated}} updated, {{unchanged}} already in your library.',
     enriching: 'Fetching covers & translated titles… {{done}}/{{total}}',
     export: 'Export',

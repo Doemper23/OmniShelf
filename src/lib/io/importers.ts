@@ -3,8 +3,10 @@ import type { IncomingCollection, IncomingItem } from '@/store/shelf';
 import { CATEGORIES, CATEGORY_META, Category, PHYSICAL_FORMATS, PhysicalFormat, STATUSES, Status } from '@/types';
 import { parseCsvObjects } from './csv';
 import { BACKUP_APP_ID } from './exporters';
+import { ImportError } from './importError';
+import { decodeText, parseGenericFile } from './generic';
 
-export type ImportSource = 'letterboxd' | 'goodreads' | 'omnishelf';
+export type ImportSource = 'letterboxd' | 'goodreads' | 'omnishelf' | 'moly' | 'generic';
 
 export interface ParsedImport {
   source: ImportSource;
@@ -12,9 +14,13 @@ export interface ParsedImport {
   collections?: IncomingCollection[];
   /** Human-readable notes, e.g. rows that were skipped. */
   warnings: string[];
+  /** A few titles from the file, so the preview can be sanity-checked. */
+  sample?: string[];
+  /** Which columns were recognised (generic imports). */
+  columns?: string;
 }
 
-export class ImportError extends Error {}
+export { ImportError };
 
 const toTime = (s?: string): number | undefined => {
   if (!s) return undefined;
@@ -237,8 +243,11 @@ export function parseImportFile(fileName: string, content: Uint8Array): ParsedIm
   const name = fileName.toLowerCase();
   if (name.endsWith('.zip') || (content[0] === 0x50 && content[1] === 0x4b)) return parseLetterboxdZip(content);
 
-  const text = new TextDecoder('utf-8').decode(content);
-  if (name.endsWith('.json') || text.trimStart().startsWith('{')) return parseOmniShelfJson(text);
+  const text = decodeText(content);
+  const trimmed = text.trimStart();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    return /"app"\s*:\s*"omnishelf"/.test(trimmed.slice(0, 200)) ? parseOmniShelfJson(text) : parseGenericFile(text, name);
+  }
 
   const headerLine = text.replace(/^﻿/, '').split(/\r?\n/, 1)[0];
   if (headerLine.includes('Exclusive Shelf')) return parseGoodreadsCsv(text);
@@ -246,5 +255,6 @@ export function parseImportFile(fileName: string, content: Uint8Array): ParsedIm
     return { source: 'letterboxd', items: collapse(parseLetterboxdCsv(text, name)), warnings: [] };
   }
   if (/(^|,)category(,|$)/.test(headerLine) && /(^|,)status(,|$)/.test(headerLine)) return parseOmniShelfCsv(text);
-  throw new ImportError('Unrecognised file. Supported: Letterboxd export (ZIP or CSV), Goodreads CSV, OmniShelf backup (JSON/CSV).');
+  // Anything else (Moly.hu, a spreadsheet export, XML…): recognise the columns by name.
+  return parseGenericFile(text, name);
 }

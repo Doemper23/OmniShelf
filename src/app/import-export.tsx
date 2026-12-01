@@ -10,7 +10,7 @@ import { ImportError, ParsedImport, parseImportFile } from '@/lib/io/importers';
 import { ImportSummary, useShelf } from '@/store/shelf';
 import { space, type, useTheme } from '@/theme';
 
-const SOURCE_NAMES = { letterboxd: 'Letterboxd', goodreads: 'Goodreads', omnishelf: 'OmniShelf backup' } as const;
+const SOURCE_NAMES = { letterboxd: 'Letterboxd', goodreads: 'Goodreads', omnishelf: 'OmniShelf backup', moly: 'Moly.hu', generic: 'Book list' } as const;
 
 export default function ImportExportScreen() {
   const p = useTheme();
@@ -70,8 +70,18 @@ export default function ImportExportScreen() {
         <Card style={{ gap: space(2) }}>
           <Text style={{ ...type.heading, color: p.text }}>{SOURCE_NAMES[preview.source]}</Text>
           <Muted>
-            {t('io.found', { total: preview.items.length, queue: count('queue'), progress: count('in_progress'), done: count('completed') })}
+            {t('io.found', { total: preview.items.length, queue: count('queue'), progress: count('in_progress'), done: count('completed'), dropped: count('dropped') })}
           </Muted>
+          {preview.sample?.length ? (
+            <View style={{ gap: 2 }}>
+              {preview.sample.map((x) => (
+                <Text key={x} numberOfLines={1} style={{ ...type.caption, color: p.textMuted }}>
+                  • {x}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+          {preview.columns ? <Text style={{ ...type.caption, color: p.textFaint }}>{t('io.columnsUsed', { columns: preview.columns })}</Text> : null}
           {preview.warnings.map((w) => (
             <Text key={w} style={{ ...type.caption, color: p.warning }}>
               {w}

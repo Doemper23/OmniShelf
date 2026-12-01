@@ -1,5 +1,5 @@
 /** RFC 4180 CSV: quoted fields, escaped quotes (""), newlines inside quotes, CRLF, BOM. */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, delimiter = ','): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -16,7 +16,7 @@ export function parseCsv(text: string): string[][] {
         } else quoted = false;
       } else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') {
+    else if (c === delimiter) {
       row.push(field);
       field = '';
     } else if (c === '\n' || c === '\r') {
@@ -35,8 +35,8 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Parses a CSV with a header row into objects keyed by (trimmed) header names. */
-export function parseCsvObjects(text: string): { headers: string[]; rows: Record<string, string>[] } {
-  const [head, ...body] = parseCsv(text);
+export function parseCsvObjects(text: string, delimiter = ','): { headers: string[]; rows: Record<string, string>[] } {
+  const [head, ...body] = parseCsv(text, delimiter);
   if (!head) return { headers: [], rows: [] };
   const headers = head.map((h) => h.trim());
   return {
